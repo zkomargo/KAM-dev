@@ -13,9 +13,10 @@ joined theorem.
 | [`ready.sh`](ready.sh) | Runs `check`, `smoke` and `implication` on a compute node, plans stages 0 to 4, submits the first jobs. |
 | [`measure.sh`](measure.sh) | The measurement of [`cost/calibrate.py`](../cost/calibrate.py) in a fresh pilot kit, on the node type where the job runs. |
 | [`bench.sh`](bench.sh) | Speed of the serial generator on a node type, with each end state compared to the published digest. |
-| [`job.sh`](job.sh) | One Slurm job. It keeps to the limits of the site, queues its successor and starts the script below. |
+| [`job.sh`](job.sh) | One Slurm job. It keeps to the limits of the site and of the run, queues the waiting jobs that are missing and starts the script below. |
 | [`share.py`](share.py) | Runs the proof tasks, the joins and audit of finished stages and the one serial generator in a node-local copy of the kit, with claims, retries and a brake. |
 | [`finish.sh`](finish.sh) | When all stages of a milestone are complete: `finish` and then `audit` in a local copy of the kit, and a copy of the result to permanent storage. |
+| [`test_job.py`](test_job.py) | Tests the limits and successors of `job.sh` with a fake `squeue` and `sbatch`. |
 | [`test_share.py`](test_share.py) | Tests `share.py` with a fake kit in half a minute, without Lean or a cluster. |
 
 ## Start
@@ -24,14 +25,15 @@ joined theorem.
 export SS9_RUN=/path/to/run/scripts            # a copy of this folder with env.sh
 sbatch ... $SS9_RUN/setup.sh                   # once; SS9_INPUTS must already be verified
 sbatch ... $SS9_RUN/ready.sh                   # once, when setup.sh has ended
-bash $SS9_RUN/job.sh submit node QUEUE 96 0 04:00:00 01:00:00       # whole node: generator and proofs
-bash $SS9_RUN/job.sh submit part QUEUE 16 31000 2-00:00:00 02:00:00 # 16 cores of a shared node
+bash $SS9_RUN/job.sh ensure                    # queue the jobs of SS9_REQUESTS; ready.sh does this too
+bash $SS9_RUN/job.sh submit node QUEUE 96 0 04:00:00 01:00:00       # one more job, by hand
 python3 share.py KIT --count                   # progress, without starting anything
 ```
 
-A queue named in `SS9_GAP` is shared with another run. A whole node there queues its successor with
-`--dependency=afterany`, so it never holds two slots, and the queue is given up as soon as a whole node of this run
-starts in another queue.
+`SS9_REQUESTS` lists the jobs that the run wants, one for each queue. Every job queues the ones that are missing when
+it starts and when it ends, so the run goes on if a job hangs before its script begins. A waiting job depends on
+the running job whose place it takes (`--dependency=afterany`), so the run never holds two slots of shared nodes in one
+queue, nor more than `SS9_MAX_WHOLE` whole nodes. A job that starts over a limit gives its cores back.
 
 To halt the proof tasks, create the file `STOP` in `SS9_RUN`. The generator goes on. `share.py` creates
 the same stop by itself after 10 failures in a row on one node or 40 in total. `share.py KIT --count`

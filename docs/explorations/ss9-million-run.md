@@ -37,7 +37,8 @@ digest of each file and the complete audit agree with the values that were alrea
   without interruption. No other step can shorten that.
 * The proof work keeps pace with the generator if it has about 150 cores on average.
 
-With queue waits this points to the first days of January 2027. The time for the last joins and the final audit is a guess, because nobody has run
+In the afternoon of 25 December one full node and a few shared cores finished 273 tasks in 74 minutes, about 220 per hour. At that rate the
+40,000 tasks take 7.5 days, not counting queue waits. So the end is in the first days of January 2027 at the earliest. The time for the last joins and the final audit is a guess, because nobody has run
 them at this size.
 
 ## Changes during the run
@@ -46,3 +47,6 @@ them at this size.
   finished year, about 5,000 of each per hour and full node. Nodes of this run and of another one on the same cluster began to hang in
   `mkdir` and `open` for new files. Since then every job works in a node-local copy of the kit and appends its results to one pack
   file, see [`cluster/README.md`](../../applications/planetary-stability/cluster/README.md). The kit, the checker and the format of the records are unchanged.
+* **25 December, hanging jobs.** Two jobs hung on two nodes before their script began. The run now has a list of the jobs it wants, and
+  every job queues the missing ones, so such a job no longer ends a chain. Successors on shared nodes wait for the running job. Before, two jobs could run
+  in one queue for a time, which was more than the run is meant to use.

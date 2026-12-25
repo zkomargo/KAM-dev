@@ -135,14 +135,21 @@ def main():
         while "audit 5" not in lines():
             assert h.poll() is None, h.communicate()
             time.sleep(.5)
-        # A STOP file halts the proofs, not the generator.
+        # A STOP file halts the proofs, not the generator. When the fast node ends, a waiting job generates again.
         (d/"STOP").touch()
-        time.sleep(1)
-        assert h.poll() is None
+        j = runner("j", [5], "--jobs", "2", "--generator", "spare", FAKE_LAST="301000")
+        time.sleep(3)
+        assert h.poll() is None and j.poll() is None
+        assert not (work/"inputs").exists() and "generator 300250" not in lines()
         h.send_signal(signal.SIGTERM)
         end(h, 5)
+        while "generator 301000" not in lines():
+            assert j.poll() is None, j.communicate()
+            time.sleep(.2)
+        j.send_signal(signal.SIGTERM)
+        end(j, 5)
         made = [int(c.split()[1]) for c in lines() if c.startswith("generator")]
-        assert made == list(range(250250, 300001, 250)), made
+        assert made == list(range(250250, 301001, 250)), made
         end(runner("i", [1], "--jobs", "2"), 0)
         (d/"STOP").unlink()
 

@@ -541,6 +541,8 @@ Memory allows only 70 processes on the second kind, and each of them is faster i
 
 **The proof of $10^9$ years is running.** The plan was prepared on 25 December from the tables of the fifth pass, with the settings and the engine of the $10^7$-year proof. It has 800,000 blocks. The first 734 were proved at the first attempt, in 279 s of CPU time on average. `proofrun.py --chunk` takes the blocks outward from the epoch in groups of 80,000, so the first $10^8$ years in each direction are complete first.
 
+**Finished blocks are now kept in one file per node.** On the afternoon of 25 December nine of the fifteen nodes in use stood still: each of their processes was waiting for the shared file system to create a folder for a finished block, and none came back. The finished blocks were not affected. Since then the processes of a node publish into node-local storage and append to one file ([packs.py](../../applications/sjsu/conditioning/packs.py)). The joins and the audit take the blocks from there and check them as before.
+
 **A shorter duration can be joined on its own.** The Lean source of a block names its two end states and its dates, not the duration of the run. [shorter.py](../../applications/sjsu/conditioning/shorter.py) writes the plan of a shorter run from the first rows of the same tables and copies the finished blocks there. Each copy is checked against the source that the shorter plan asks for. The joins and the audit are the usual ones. As a test, the first 400 blocks per direction of the $10^7$-year proof gave `SJSUNative.Bound1000At4000000`, one million years, and the audit accepted its 857 records.
 
 ## Limits of these experiments

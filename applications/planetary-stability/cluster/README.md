@@ -30,6 +30,10 @@ bash $SS9_RUN/job.sh submit part QUEUE 16 31000 2-00:00:00 02:00:00 # 16 cores o
 python3 share.py KIT --count                   # progress, without starting anything
 ```
 
+A queue named in `SS9_GAP` is shared with another run. A whole node there queues its successor with
+`--dependency=afterany`, so it never holds two slots, and the queue is given up as soon as a whole node of this run
+starts in another queue.
+
 To halt the proof tasks, create the file `STOP` in `SS9_RUN`. The generator goes on. `share.py` creates
 the same stop by itself after 10 failures in a row on one node or 40 in total. The reports of failed
 attempts are in `work/share/failed` of the kit. Remove a task's reports to have it tried again.

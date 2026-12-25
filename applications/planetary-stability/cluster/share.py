@@ -18,7 +18,8 @@ moment, the earlier claim wins; a task done twice does no harm.
 This script chooses tasks and moves files. It proves nothing: the kit checks
 every record again in `audit-stage`, `finish` and `audit`.
 
-Order: the serial generator beside everything else on a suitable node; the
+Order: the serial generator beside everything else, on a suitable node if one
+is running, otherwise on one core of any job until such a node starts; the
 lowest stage first; when the 2000 parts of a stage are done, one job makes all
 its joins and runs `audit-stage`. Finished years of an interrupted part are
 kept in the pack, and the next owner resumes there. Records written as plain
@@ -39,6 +40,7 @@ import time
 SLOTS = [2000, 3125, 196, 13, 1]     # per stage, see the worker guide of the kit
 GROUP = [1, 25, 14, 13, 1]           # joins take seconds, so one process makes several
 SPAN, STAGES, SAVE, HORIZON = 50000, 20, 250, 1000000
+FAST = "generator-fast"              # claimed by a job on a node that suits the generator
 TRIES = 3                            # the last try of a 25-year part uses full coefficients
 
 
@@ -278,8 +280,8 @@ class Kit:
 
 
 class Runner:
-    def __init__(self, kit, a):
-        self.kit, self.shared, self.a = kit, kit.shared, a
+    def __init__(self, kit, a, fast):
+        self.kit, self.shared, self.a, self.fast = kit, kit.shared, a, fast
         self.live = {}               # pid -> task
         self.env = dict(os.environ)
         if a.preload:
@@ -315,11 +317,14 @@ class Runner:
         time.sleep(self.a.stagger)
 
     # Choice of tasks. Every method returns the number of tasks it started.
+    def free(self):
+        return self.a.jobs-len(self.live)-(self.generator is not None and not self.fast)
+
     def ready(self, s):
         return (s+1)*SPAN <= self.kit.through or record((s+1)*SPAN) in self.shared.files
 
     def fill(self, left):
-        free = self.a.jobs-len(self.live)
+        free = self.free()
         if free > 0 and self.join is not None:
             free -= self.joins(free)
         if free <= 0:
@@ -468,6 +473,13 @@ class Runner:
         if g:
             self.publish_inputs()
             status = g["process"].poll()
+            if status is None and not self.fast and time.time() > self.rest:
+                self.rest = time.time()+60
+                sh.refresh()
+                if FAST in sh.held():
+                    self.end_generator()
+                    self.story(f"generator of job {sh.job} gives way at year {self.kit.latest()}")
+                    sh.say("free", keys=["generator"])
             if status is None:
                 return
             self.publish_inputs()
@@ -485,7 +497,9 @@ class Runner:
             return
         self.rest = time.time()+20
         sh.refresh()
-        if "generator" in sh.held() or "generator" in sh.plain_claims():
+        if self.fast and FAST not in sh.claims[sh.job]:
+            sh.say("claim", keys=[FAST])
+        if "generator" in sh.held() or "generator" in sh.plain_claims() or not self.fast and FAST in sh.held():
             return
         sh.plain()
         sh.say("claim", keys=["generator"])
@@ -497,7 +511,18 @@ class Runner:
         year = self.kit.latest()
         self.kit.inputs(year)
         self.story(f"generator starts in job {sh.job} on {socket.gethostname()} at year {year}")
-        self.generator = self.spawn("generator", [*self.a.generator_prefix.split(), "./run", "prepare", str(HORIZON)], os.environ)
+        self.generator = self.spawn("generator", [*(self.a.generator_prefix.split() if self.fast else []), "./run", "prepare", str(HORIZON)], os.environ)
+
+    def end_generator(self):
+        p = self.generator["process"]
+        for sig in (signal.SIGTERM, signal.SIGKILL):
+            try:
+                os.killpg(p.pid, sig)
+                p.wait(10)
+            except (ProcessLookupError, PermissionError, sp.TimeoutExpired):
+                pass
+        self.publish_inputs()
+        self.generator = None
 
     def publish_inputs(self):
         for d in entries(self.kit.work/"inputs"):
@@ -506,7 +531,7 @@ class Runner:
 
     def stop(self):
         """End all processes, then keep what they have finished."""
-        group = [t["process"].pid for t in self.live.values()]+([self.generator["process"].pid] if self.generator else [])
+        group = [t["process"].pid for t in self.live.values()]
         tasks = list(self.live.values())
         for sig, wait in ((signal.SIGTERM, 10), (signal.SIGKILL, 5)):
             for pid in group:
@@ -532,7 +557,7 @@ class Runner:
         if keep:
             self.shared.put(self.kit.work, keep)
         if self.generator:
-            self.publish_inputs()
+            self.end_generator()
             self.story(f"generator of job {self.shared.job} ends at year {self.kit.latest()}")
         self.shared.say("end", True)
         return len(keep)
@@ -564,9 +589,9 @@ def main():
     p.add_argument("--stagger", type=float, default=.3, help="seconds between two starts")
     p.add_argument("--join-minutes", type=float, default=40, help="time that must be left to start the joins of a stage")
     p.add_argument("--most", type=int, default=40, help="stop the proofs when this many failures are recorded in total")
-    p.add_argument("--generator", choices=("yes", "no", "auto"), default="auto",
-                   help="auto: on a whole node whose processor has AVX-512 IFMA")
-    p.add_argument("--generator-prefix", default="taskset -c 0", help="command in front of the generator")
+    p.add_argument("--generator", choices=("fast", "spare", "no", "auto"), default="auto",
+                   help="auto: fast on a whole node whose processor has AVX-512 IFMA, otherwise spare if there are 4 cores")
+    p.add_argument("--generator-prefix", default="taskset -c 0", help="command in front of the fast generator")
     p.add_argument("--stop", type=Path, default=run and Path(run)/"STOP", help="no new proof task while this file exists")
     p.add_argument("--story", type=Path, default=logs and Path(logs)/"run.log", help="milestones are appended to this file")
     p.add_argument("--then", default=run and f"bash {run}/finish.sh check", help="command after each finished stage")
@@ -600,12 +625,13 @@ def main():
     a.tmp.mkdir(parents=True)
     begin = time.time()
     end = begin+60*a.minutes
-    generator = a.generator == "yes" or a.generator == "auto" and a.jobs >= 64 and "avx512ifma" in Path("/proc/cpuinfo").read_text()
+    fast = a.generator == "fast" or a.generator == "auto" and a.jobs >= 64 and "avx512ifma" in Path("/proc/cpuinfo").read_text()
+    generator = fast or a.generator == "spare" or a.generator == "auto" and a.jobs >= 4
     r, code, busy, look = None, 0, time.time(), 0
     try:
         kit = Kit(shared, a.tmp/"kit")
         shared.open(os.environ.get("SLURM_JOB_ID") or f"{socket.gethostname()}-{os.getpid()}")
-        r = Runner(kit, a)
+        r = Runner(kit, a, fast)
         signal.signal(signal.SIGTERM, lambda *_: setattr(r, "quit", True))
         while time.time() < end and not r.quit:
             r.reap()
@@ -619,7 +645,7 @@ def main():
                 if a.stop:
                     a.stop.touch()
             halt = code == 4 or bool(a.stop and a.stop.exists())
-            if not halt and len(r.live) < a.jobs and (r.join is not None or time.time() > look):
+            if not halt and r.free() > 0 and (r.join is not None or time.time() > look):
                 r.fill(end-time.time())
                 look = time.time()+(5 if r.live else 20)
             if r.live or r.generator or r.join is not None and not halt:

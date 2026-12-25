@@ -58,8 +58,9 @@ python3 share.py KIT --export 50000 --into /local/folder    # about 5 GB for eac
 ## What to know before copying this
 
 * **Generator.** It is serial and decides the earliest possible end. Put it on processors with AVX-512
-  IFMA. The scalar path gives the same bytes and is several times slower; see
-  [`measurements`](measurements/README.md).
+  IFMA. The scalar path gives the same bytes and is two to four times slower; see
+  [`measurements`](measurements/README.md). While no such node runs, another job of the run generates on one of its cores. It gives way
+  when a suitable node starts.
 * **Open files.** A Lean process that imports Mathlib keeps thousands of files mapped. On nodes with a
   low system limit about 20 of them exhaust it for everybody. [`fewmaps.c`](../../sjsu/conditioning/fewmaps.c)
   avoids that. It changes how files are read, not what is read.

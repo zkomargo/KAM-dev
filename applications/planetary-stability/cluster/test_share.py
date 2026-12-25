@@ -69,12 +69,13 @@ def main():
         code = (HERE/"share.py").read_text().replace("[2000, 3125, 196, 13, 1]", "[40, 50, 4, 1, 1]")
         small = d/"share_small.py"
         small.write_text(code.replace("time.sleep(1 if r.join is not None else 3)", "time.sleep(.05)")
-                         .replace("(5 if r.live else 20)", ".1").replace("self.rest = time.time()+20", "self.rest = time.time()+.2"))
+                         .replace("(5 if r.live else 20)", ".1").replace("self.rest = time.time()+20", "self.rest = time.time()+.2")
+                         .replace("self.rest = time.time()+60", "self.rest = time.time()+.2"))
 
         def runner(name, stages, *more, **env):
             stages = [str(s) for s in stages]
             return sp.Popen([sys.executable, "-B", small, kit, "--tmp", d/name, "--stagger", "0", "--generator-prefix", "",
-                             "--story", d/"story", "--stop", d/"STOP", "--stages", *stages, *more], stdout=sp.PIPE, stderr=sp.STDOUT,
+                             "--story", d/"story", "--stop", d/"STOP", "--generator", "no", "--stages", *stages, *more], stdout=sp.PIPE, stderr=sp.STDOUT,
                             text=True, env=dict(os.environ, FAKE_CALLS=str(calls), **env))
 
         def end(p, code):
@@ -122,12 +123,13 @@ def main():
         assert n["stages"][0]["done"] == [40, 50, 4, 1, 1] and n["claims"] == 0 and n["failures"] == 2 and not n["given_up"], n
         assert sp.check_output([sys.executable, "-B", small, kit, "--joined"], text=True) == "50000\n"
 
-        # Stages without inputs are not planned. Two generators: the second one takes over where the first one ends.
-        g = runner("g", [5], "--jobs", "2", "--generator", "yes", "--idle", ".1", FAKE_LAST="299750")
-        time.sleep(3)
-        h = runner("h", [5], "--jobs", "2", "--generator", "yes", "--idle", ".1", "--minutes", "2", "--join-minutes", "0", FAKE_LAST="300000", FAKE_SLEEP=".001")
+        # Stages without inputs are not planned. A spare generator gives way to a fast one, which goes on at the same year.
+        g = runner("g", [5], "--jobs", "2", "--generator", "spare", "--idle", ".1", FAKE_LAST="299750")
         time.sleep(3)
         assert not any(c.startswith("plan") for c in lines())
+        h = runner("h", [5], "--jobs", "2", "--generator", "fast", "--idle", ".1", "--minutes", "2", "--join-minutes", "0", FAKE_LAST="300000", FAKE_SLEEP=".001")
+        time.sleep(3)
+        assert " gives way at year 2" in (d/"story").read_text()
         g.send_signal(signal.SIGTERM)
         end(g, 5)
         while "audit 5" not in lines():

@@ -50,7 +50,8 @@ Therefore `share.py` copies the kit to node-local storage and runs `./run` there
 files at its start and only appends to them: `work/packs/JOB.pack` holds the contents of finished files, and
 `work/packs/JOB.log` one line for each claim, result, failure and sign of life. Each result has its SHA-256 in the
 log, which is checked when another job reads it. Years of an unfinished task are saved in the same way when a job
-ends. Results that `./run` itself has written to the shared `work/` folder are used too. To get a normal folder with
+ends. Results that `./run` itself has written to the shared `work/` folder are used too. Start
+`share.py` with `python3 -I -B`: without `-B` Python may write `.pyc` files, and `-I` ignores `PYTHONDONTWRITEBYTECODE`. To get a normal folder with
 all records through a given year, for `finish` or `audit` by hand, use
 
 ```sh

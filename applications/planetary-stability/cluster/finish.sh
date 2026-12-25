@@ -7,7 +7,7 @@ set -uo pipefail
 . ${SS9_RUN:?}/env.sh; umask 077
 KIT=$SS9_KIT R=$SS9_KIT/work/results; mkdir -p "$R"
 if [ $1 = check ]; then
-  have=$(python3 -I $SS9_RUN/share.py $KIT --joined) || exit 1
+  have=$(python3 -I -B $SS9_RUN/share.py $KIT --joined) || exit 1
   for year in $SS9_MILESTONES; do
     # The file is made only if it does not exist yet, so one job submits the step. It is empty until then.
     [ $year -le $have ] && (set -C; : > "$R/$year.job") 2>/dev/null || continue
@@ -18,7 +18,7 @@ if [ $1 = check ]; then
 fi
 year=$1 T=/tmp/ss9-${SLURM_JOB_ID:?}; mkdir -p $T/tmp $T/certified$year; trap 'rm -rf "${T:?}"' EXIT; export TMPDIR=$T/tmp
 say "final step for $year years starts in job $SLURM_JOB_ID"
-python3 -I $SS9_RUN/share.py $KIT --export $year --into $T/kit || { say "FINAL STEP FAILED: could not copy the records through year $year"; exit 1; }
+python3 -I -B $SS9_RUN/share.py $KIT --export $year --into $T/kit || { say "FINAL STEP FAILED: could not copy the records through year $year"; exit 1; }
 cd $T/kit; r=0
 for what in finish audit; do
   /usr/bin/time -v -o $T/certified$year/$what.time ./run $what $year --compact > $T/certified$year/$what.txt 2>&1 ||

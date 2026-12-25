@@ -65,7 +65,7 @@ if [ $KIND = node ]; then
 else fit=$(( (MEM-2000)/SS9_WORKER_MB )); fi
 [ $jobs -le $fit ] || jobs=$fit
 ( while sleep 60; do echo "$(date +%T) files $(cut -f1 /proc/sys/fs/file-nr) free $(free -m | awk '/Mem/ {print $7}')"; done ) > $T/watch & watch=$!
-$bind python3 -I $HERE/share.py $KIT --jobs $jobs --minutes $((MIN-(SECONDS-began)/60)) --tmp $T/work --preload "$SS9_PRELOAD" \
+$bind python3 -I -B $HERE/share.py $KIT --jobs $jobs --minutes $((MIN-(SECONDS-began)/60)) --tmp $T/work --preload "$SS9_PRELOAD" \
   --idle $([ $KIND = node ] && echo 20 || echo 5) & run=$!
 trap 'kill $run 2>/dev/null; wait $run; kill $watch 2>/dev/null; rm -rf $T' TERM EXIT      # share.py saves unfinished work
 wait $run

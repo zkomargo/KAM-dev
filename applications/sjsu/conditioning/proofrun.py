@@ -11,6 +11,7 @@ first N slots before the next N, so that the blocks of a shorter duration are co
 
 A slot that fails is recorded with its message in <plan>/failed-<stage>/ and skipped, so one
 bad block does not stop the others. Remove its file there to try it again.
+With --retry N a failure for want of files or memory on a node is tried again by itself.
 """
 from __future__ import annotations
 
@@ -75,6 +76,27 @@ def todo(a, plan, stale):
     return out, busy
 
 
+PASSING = ("failed to create file", "Too many open files", "No space left", "Cannot allocate memory",
+           "Resource temporarily unavailable", "Input/output error", "Stale file handle")
+
+
+def again(a):
+    """Set aside the record of a failure that concerns the files or memory of a node, not the proof.
+
+    The slot is then free again. After `retry` such records it stays failed. Returns the slots freed."""
+    failed, old, freed = a.out/f"failed-{a.stage}", a.out/f"retried-{a.stage}", []
+    old.mkdir(exist_ok=True)
+    for name in names(failed):
+        tries = sum((old/f"{name}.{k}").exists() for k in range(a.retry))
+        try:
+            if tries < a.retry and any(s in (failed/name).read_text(encoding="utf-8") for s in PASSING):
+                os.rename(failed/name, old/f"{name}.{tries}")
+                freed.append(int(name))
+        except FileNotFoundError:  # another node was faster
+            pass
+    return freed
+
+
 def ordered(slots, rank, ranks, chunk):
     """The free slots, chunk by chunk. Inside a chunk each node starts at its own place."""
     out, i, n = array("L"), 0, len(slots)
@@ -106,7 +128,7 @@ def worker(a, plan, slots, place, k, deadline):
             cpu += jobs.run(plan, a.stage, slot)["cpu"]
             done += 1
         except Exception as exc:  # the message names the failing test
-            (failed/str(slot)).write_text(f"{type(exc).__name__}: {exc}\n", encoding="utf-8")
+            (failed/str(slot)).write_text(f"{type(exc).__name__}: {exc}\nnode {os.uname().nodename}\n", encoding="utf-8")
             bad += 1
         slowest = max(slowest, time.time()-t)
     if done or bad:
@@ -133,6 +155,8 @@ def main():
     p.add_argument("--chunk", type=int, default=0, help="finish the slots in groups of this size, in order")
     p.add_argument("--minutes", type=float, default=1e9, help="take no slot that would end later")
     p.add_argument("--stale", type=float, default=60, help="minutes until a claim can be retaken")
+    p.add_argument("--retry", type=int, default=0,
+                   help="first free the slots that failed for want of files or memory, this often per slot")
     p.add_argument("--stagger", type=float, default=5,
                    help="seconds over which the processes start, to spread their memory peaks")
     a = p.parse_args()
@@ -140,6 +164,8 @@ def main():
     a.native, a.out = a.native.resolve(), a.out.resolve()
     for n in ("claims", "failed"):
         (a.out/f"{n}-{a.stage}").mkdir(exist_ok=True)
+    if a.retry:
+        again(a)
     sys.path.insert(0, str(a.native))
     from plan import Plan
     plan = Plan(a.out)

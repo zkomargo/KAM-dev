@@ -37,6 +37,11 @@ next() { [ $(squeue -h -u $USER -t PENDING -n ss9-$KIND -p $P -o %i | wc -l) -lt
 MIN=$(( $(minutes)-3 )); began=$SECONDS
 echo "$(date) $(uname -n)$cpu, $CORES cores, $MIN minutes"
 next
+# Folders of our own jobs that were killed on this node. /tmp may be in memory, so they cost the other users too.
+if live=$(squeue -h -u $USER -o %A); then
+  for d in /tmp/ss9-*; do j=${d#/tmp/ss9-}
+    case $j in ''|*[!0-9]*) ;; *) [ -O "$d" ] && ! grep -qx "$j" <<< "$live" && rm -rf "$d";; esac; done
+fi
 T=/tmp/ss9-$SLURM_JOB_ID; mkdir $T || exit 1; trap 'rm -rf $T' EXIT
 
 gen= ; jobs=$CORES

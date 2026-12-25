@@ -1,0 +1,41 @@
+# The ten-body million-year run on a cluster
+
+Run note, begun 25 December 2026. Baseline `346788fd7`. It records the production run prepared in
+[`applications/planetary-stability`](../../applications/planetary-stability/README.md). The scripts and measurements are in
+[`cluster`](../../applications/planetary-stability/cluster/README.md) there.
+
+## What is proved and what is not
+
+**Proved in Lean before this run: 275 years from the epoch.** The present run has completed single 25-year tasks of
+the first stage. They count as a theorem only when their stage is complete and `./run finish` has joined and imported them.
+Until a row below says so, nothing longer than 275 years is proved.
+
+The target is `LongCertified.epoch` and `LongCertified.nearby` for the model SS9-1969: Sun, Mercury to Neptune with
+Earth and Moon as one mass, and Pluto, as Newtonian point masses, forward in time from JD 2440400.5. The theorem would
+give existence, bounds on all distances and each osculating semimajor axis within 3% of its reference value. It says nothing about
+relativity, other bodies or the uncertainty of the observations. The proofs use `native_decide` and trust the Lean compiler
+as described in the application. A checkpoint of the generator is numerical data and proves nothing.
+
+| Years from the epoch | Status |
+|---:|---|
+| 275 | proved earlier, published |
+| 50,000 | tasks running |
+| 100,000 to 250,000 | planned, checkpoints ready |
+| 1,000,000 | checkpoints being generated |
+
+## Inputs
+
+The 1,002 checkpoints through year 250,000 came from the co-author's archive `ss9-250000-inputs.tar`. Its digest, the
+digest of each file and the complete audit agree with the values that were already in this repository, checked as in
+[`TRANSFER.md`](../../applications/planetary-stability/reports/external/TRANSFER.md). The serial generator therefore starts at year 250,000.
+
+## Cost and date
+
+* The official measurement projects 15,200 to 17,500 CPU-hours on two node types. Full high-bandwidth nodes need about 1,700 CPU seconds
+  per 25-year task, which is about 18,900 CPU-hours for 40,000 tasks. The published estimate was 10,000 to 13,500 on a faster processor.
+* The generator needs about 150 s for 250 years on a full node with AVX-512 IFMA. The remaining 750,000 years take about 5.2 days
+  without interruption. No other step can shorten that.
+* The proof work keeps pace with the generator if it has about 150 cores on average.
+
+With queue waits this points to the first days of January 2027. The time for the last joins and the final audit is a guess, because nobody has run
+them at this size.

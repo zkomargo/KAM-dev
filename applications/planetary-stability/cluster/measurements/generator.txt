@@ -1,0 +1,32 @@
+bench.sh on three node types, 25 December 2026. Each line advances 250 years; the end state was compared with the published digest.
+Load is the load average of the node at the start. The three jobs were cut by their time limits after the lines shown.
+
+Xeon CPU Max 9468 (AVX-512 IFMA), load 0
+adaptive [-march=x86-64 -mtune=generic] year 249750: CPU 105.68 s, wall 105.95 s, digest agrees
+adaptive [-march=x86-64 -mtune=generic, scalar path] year 249750: CPU 206.85 s, wall 207.26 s, digest agrees
+adaptive [-march=x86-64-v3] year 249750: CPU 107.17 s, wall 107.42 s, digest agrees
+adaptive [-march=x86-64-v3 -funroll-loops] year 249750: CPU 113.84 s, wall 114.13 s, digest agrees
+adaptive [-march=native] year 249750: CPU 104.50 s, wall 104.74 s, digest agrees
+fixed [-march=x86-64 -mtune=generic] year 0: CPU 225.90 s, wall 226.47 s, digest agrees
+fixed [-march=x86-64 -mtune=generic, scalar path] year 0: CPU 318.84 s, wall 319.50 s, digest agrees
+fixed [-march=x86-64-v3] year 0: CPU 240.99 s, wall 241.64 s, digest agrees
+
+EPYC 7643 (no AVX-512), load 101 of 96 cores
+adaptive [-march=x86-64 -mtune=generic] year 249750: CPU 350.67 s, wall 353.32 s, digest agrees
+adaptive [-march=x86-64 -mtune=generic, scalar path] year 249750: CPU 345.70 s, wall 349.09 s, digest agrees
+adaptive [-march=x86-64-v3] year 249750: CPU 357.92 s, wall 361.33 s, digest agrees
+adaptive [-march=x86-64-v3 -funroll-loops] year 249750: CPU 365.35 s, wall 368.88 s, digest agrees
+adaptive [-march=native] year 249750: CPU 336.57 s, wall 339.63 s, digest agrees
+fixed [-march=x86-64 -mtune=generic] year 0: CPU 536.83 s, wall 541.59 s, digest agrees
+fixed [-march=x86-64 -mtune=generic, scalar path] year 0: CPU 550.79 s, wall 555.97 s, digest agrees
+fixed [-march=x86-64-v3] year 0: CPU 572.18 s, wall 577.28 s, digest agrees
+
+Xeon Gold 6148 (AVX-512 without IFMA), load 34 of 40 cores
+adaptive [-march=x86-64 -mtune=generic] year 249750: CPU 386.59 s, wall 389.15 s, digest agrees
+adaptive [-march=x86-64 -mtune=generic, scalar path] year 249750: CPU 386.94 s, wall 388.66 s, digest agrees
+adaptive [-march=x86-64-v3] year 249750: CPU 394.18 s, wall 395.89 s, digest agrees
+adaptive [-march=x86-64-v3 -funroll-loops] year 249750: CPU 389.22 s, wall 390.87 s, digest agrees
+adaptive [-march=native] year 249750: CPU 356.46 s, wall 357.95 s, digest agrees
+fixed [-march=x86-64 -mtune=generic] year 0: CPU 509.28 s, wall 511.70 s, digest agrees
+fixed [-march=x86-64 -mtune=generic, scalar path] year 0: CPU 509.96 s, wall 512.36 s, digest agrees
+fixed [-march=x86-64-v3] year 0: CPU 583.35 s, wall 585.76 s, digest agrees

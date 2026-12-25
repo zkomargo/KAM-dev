@@ -1,0 +1,30 @@
+{
+  "cpu_arch": "x86_64",
+  "enclosures": 25,
+  "engine": "fe7e4aa0bdf5d385d053ee9c65b2b88cedc50cb6bde5257089062ec16351a785",
+  "files": {
+    "advance.json": "3d3fb05652fea4e0fb3223d7bb7b27c0f0db0eb6c47e1eee60c29cf3ea00e2dc",
+    "annual.json": "533eb14071545838f1635d71835f31d8df992cd68b731bd0fd8594970e1681b8",
+    "assumptions.txt": "6af3b49cd4e41daadeb4b30670282ece809f6ca35e97011885e9561f2ce50c32",
+    "audit.txt": "d7eff7bebeb101ce3a6d450d7cc0285f7dd05b745055fcfa0a90f1cc31ab6650",
+    "check.txt": "290918e66b2c9cbb7b5a9a877a643072efd4e5d4361983db117d1dea407951ab",
+    "finish.txt": "ed4541bec87cd2af6efae6fbdbf8348f41f471b30c67f880c8d749b63a74ffe6",
+    "join.json": "51736a5aab0d006586d964daf4f66bed3480c0df45f7a318fb7f0e7f30a43b0e",
+    "join.time": "d24269ae92a2368237780c834315897a23a81121f8c4663a4fb2cfe49de2c65a",
+    "join.txt": "1c781e4078549355d0da6e9a01e489c132551abcfb08c2822753ecf6f08014b3",
+    "plan.json": "7fbf745672cc7486d995b229151fedc6975692d4bac0e07a4991af559bfddc7f",
+    "plan.txt": "e60a1767fa9bfe67dbc8d78498756a6846f38f935584b9576bf3cb0afc3cb07b",
+    "prepare.time": "bf57b94c025b256c46b43dfaf539440dde1402c5f5c183ca6fff8b2c04643a21",
+    "prepare.txt": "bac7fcd11214b12fc704fe45c1b7c8ada290351ed66e58249a17d0890ef14c03",
+    "programs.json": "ba9d59d5bf8a62cc956cb7074a1274874702201fec2041f9cd6f71f156e4ac80",
+    "recheck.txt": "290918e66b2c9cbb7b5a9a877a643072efd4e5d4361983db117d1dea407951ab",
+    "result.json": "1ffe67482af788e614f7a13d47eb48c62480b6451d13d1400a8e87c840babf7d",
+    "theorem.txt": "dc9f5cf51550a1783bf6c28a39c88d05f19cd395a915a8713e22f9e55a813f94",
+    "worker.time": "fdf1b429e3e0f8a2916b2f7f5694eac375de43ace3aa9bced9d10d0fbe0da319",
+    "worker.txt": "acdaef12862756e848e48dea08820f1f13322923ad7b6cc0611b0cd7a45787eb"
+  },
+  "platform": "Linux",
+  "processor": "AMD EPYC 7643 48-Core Processor",
+  "seconds_including_setup": 1720.9907473856583,
+  "ticks": 3200
+}

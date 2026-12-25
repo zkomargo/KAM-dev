@@ -1,0 +1,31 @@
+{
+  "engine": "fe7e4aa0bdf5d385d053ee9c65b2b88cedc50cb6bde5257089062ec16351a785",
+  "environment": {
+    "lean": "bf8d54e4714cc4b03d3f6bb34c83b7202b87e49c8bfcbff6895c085bb90ceb38",
+    "library": "efef27df56f2197139afe12f1a2b63913a05f1aba81ce88824c44100431ed8c4",
+    "mathlib": "56a005855ea17e0b0958f73ec801ae140b0a1679",
+    "toolchain": "Lean (version 4.35.0, x86_64-unknown-linux-gnu, commit eb6cafb7290e8bd5f2937522d8d804f58f02bafc, Release)"
+  },
+  "programs": {
+    "adaptive/emit": {
+      "identical": false,
+      "original": "e265cd2c8ca5d9e79c10437505222a2a8ffc874b953e723415e8368346e79b98",
+      "sha256": "17eb0ba486ffe3832f137edffe7ba4d37c0a15d606d514fe26ce2e2b22597e7b"
+    },
+    "fixed/emit": {
+      "identical": false,
+      "original": "1446833e30eb6dc141ccd66482e3df9a592d76fe35903d4324a48b3bdfde560c",
+      "sha256": "f104bc1f3fcf93e69478d8f3759ff8beb03f4bd96c51e8f21c2df18b6a9f57c2"
+    },
+    "libMillion.so": {
+      "identical": false,
+      "original": "348f55c8fe35062c5638e0656ade33cd85bd5366fbc995f6befa10d5d119d7b6",
+      "sha256": "d9558b3dfb877b7e17c0092ddf91527cf0e5dab6936aa66a9143672fba912966"
+    },
+    "propose": {
+      "identical": false,
+      "original": "659e3ebb962a80fa84863c993b83ef1a5bd35e535cd1a506515fdf22de22e2fe",
+      "sha256": "724224c445d6fc678995681caf0b58e4793a06a2a34f9e6a0b9786c94aa70280"
+    }
+  }
+}

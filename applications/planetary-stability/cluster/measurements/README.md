@@ -1,0 +1,40 @@
+# Measurements on the cluster, 25 December 2026
+
+## The official pilot measurement
+
+`cost/calibrate.py measure` in a fresh pilot kit, one core on a node that other jobs were using. The two
+folders hold the complete records; check them with `python3 -B cost/calibrate.py read FOLDER --ready 250000`.
+
+| Processor | 25-year worker, CPU s | 250-year generator, CPU s | 16-year join, CPU s | Projected CPU-hours for a million years |
+|---|---:|---:|---:|---:|
+| Published reference (Ryzen 7 7700) | 841.77 | 102.63 | 0.53 | 9,961 |
+| [EPYC 7643](epyc-7643/) | 1,169.08 | 370.61 | 1.95 | 15,188 |
+| [Xeon Gold 6148](xeon-6148/) | 1,375.39 | 383.27 | 1.67 | 17,549 |
+
+On both nodes all 25 proposals, endpoints, sources, assumption logs and compiled proof objects are identical
+to those of the published pilot. The projections use 250,000 years of ready checkpoints and no reserve.
+
+The engine was built here from the published sources, so its programs and its digest `fe7e4aa0bdf5d385…` differ
+from the original ones. The shared library of Lean has the digest on record. The digest of the `lean` executable
+itself differs from the record (`bf8d54e4…` against `9244f5f7…`) although version and commit agree. We have not
+looked into the reason.
+
+## The serial generator
+
+CPU seconds for 250 years after year 249,750, from [generator.txt](generator.txt).
+
+| Processor | Default path | Scalar path |
+|---|---:|---:|
+| Xeon CPU Max 9468, AVX-512 IFMA, idle node | 105.7 | 206.9 |
+| EPYC 7643, no AVX-512, full node | 350.7 | 345.7 |
+| Xeon Gold 6148, no IFMA, busy node | 386.6 | 386.9 |
+
+All 24 completed runs gave the published end state. Other compiler options were between 8% faster and 15% slower.
+On the processor with IFMA, where the generator runs, the best gained 1%, so the run uses the published options.
+
+## A full node
+
+Xeon CPU Max 9468 with 96 cores: one generator and 95 proof workers. The generator needs about 150 s for 250 years
+there, 1.4 times the time on the idle node. The first 25-year tasks took about 1,700 CPU seconds each, including
+the replay to their starting year. All workers together used 113 GB, temporary files in memory included, which is
+1.2 GB each. The system had about 29,000 open files with `fewmaps.so`.

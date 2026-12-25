@@ -1,0 +1,30 @@
+{
+  "cpu_arch": "x86_64",
+  "enclosures": 25,
+  "engine": "fe7e4aa0bdf5d385d053ee9c65b2b88cedc50cb6bde5257089062ec16351a785",
+  "files": {
+    "advance.json": "9afa90387f1294ea7bf051ae1429a8ec74f0610710a81d62af420dd074843104",
+    "annual.json": "28a4040bce5b20cbbb8a6ac5488ab8fe21cc1a2fa4fcd9924c22eb350acc930d",
+    "assumptions.txt": "6af3b49cd4e41daadeb4b30670282ece809f6ca35e97011885e9561f2ce50c32",
+    "audit.txt": "8bcc79070893da755810ad901803cc85acdfa1fa9d5731bdc5391b51734a42ba",
+    "check.txt": "290918e66b2c9cbb7b5a9a877a643072efd4e5d4361983db117d1dea407951ab",
+    "finish.txt": "b74f524846693afe9f6530c7fb70f78fa4a9a3c969c94d15d2d8eeb136771f00",
+    "join.json": "eabe69c96801c2c29ced4d1e6ef1ea556aaf2c2c0b2f188273241b98be38739d",
+    "join.time": "7e8b9291b7838681fb05110fabd6519bb9af35e8ec5203eafeefbaa02cdd6def",
+    "join.txt": "92d2787fd31783ea81896d5672538ec31a2c1b02bc5d35dfec5886bdf1eb5e09",
+    "plan.json": "7fbf745672cc7486d995b229151fedc6975692d4bac0e07a4991af559bfddc7f",
+    "plan.txt": "e60a1767fa9bfe67dbc8d78498756a6846f38f935584b9576bf3cb0afc3cb07b",
+    "prepare.time": "768656db4ec66e2ba39a3bcb83940ec5ff36bf7209e76a79cc0c6a35c14d2a62",
+    "prepare.txt": "6822d3ff795fbc9879022beaa85b558d05291ea3b26e6372081ab6656dc413f2",
+    "programs.json": "ba9d59d5bf8a62cc956cb7074a1274874702201fec2041f9cd6f71f156e4ac80",
+    "recheck.txt": "290918e66b2c9cbb7b5a9a877a643072efd4e5d4361983db117d1dea407951ab",
+    "result.json": "4ce42cd4048089e279f5a3ebb274ed7dbdb6e53d55b398d06a0e043dc753f3f8",
+    "theorem.txt": "dc9f5cf51550a1783bf6c28a39c88d05f19cd395a915a8713e22f9e55a813f94",
+    "worker.time": "951126e0b4b3a6e3d2ca6b6e3370e0386bb5d016959305843aeae627bd2e2d82",
+    "worker.txt": "79731a306e36dbc52cfe52eb0118b33ff5762bbd628549919333ebceec1c4426"
+  },
+  "platform": "Linux",
+  "processor": "Intel(R) Xeon(R) Gold 6148 CPU @ 2.40GHz",
+  "seconds_including_setup": 1819.7840683753602,
+  "ticks": 3200
+}

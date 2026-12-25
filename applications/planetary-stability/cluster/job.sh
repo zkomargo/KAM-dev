@@ -1,7 +1,7 @@
 #!/bin/bash
 # job.sh submit KIND PARTITION CORES MEMORY TIME LEAST [SBATCH OPTIONS] : queue a job of the run (also from inside another job).
 # job.sh KIND PARTITION ... : the job itself. It queues its own successor.
-#   KIND    node   a whole node: proof tasks, and the serial generator if the processor has AVX-512 IFMA
+#   KIND    node   a whole node: proof tasks, and the serial generator on core 0 if the processor has AVX-512 IFMA
 #           part   some cores of a shared node: proof tasks only
 #   MEMORY  in MB for shared queues, 0 for a whole node
 #   TIME, LEAST  longest and shortest time slot that is accepted
@@ -20,9 +20,8 @@ submit() { # extra sbatch options
 [ $only = no ] || { shift 6; submit "$@"; exit; }
 [ "${SLURM_JOB_NAME:-}" = ss9-$KIND ] || { echo "run this as a Slurm job, see job.sh submit"; exit 2; }
 
-proofs=yes; [ -e $HERE/STOP ] && proofs=no       # a STOP file halts the proof tasks, not the generator
-[ $proofs = no ] && [ $KIND = part ] && { say "$SLURM_JOB_ID: STOP file, nothing done"; exit 0; }
-[ -e $KIT/work/proofs/stage00/plan.json ] || { submit --begin=now+20minutes > /dev/null; echo "the kit is not ready yet"; exit 0; }
+# A STOP file halts the proof tasks, not the generator.
+[ -e $HERE/STOP ] && [ $KIND = part ] && { say "$SLURM_JOB_ID: STOP file, nothing done"; exit 0; }
 # Limits of the site and of this run count all jobs of the user.
 nodes=$(squeue -h -u $USER -t RUNNING -o %D | awk '{s+=$1} END {print s+0}')
 if [ $KIND = part ]; then mine=$(squeue -h -u $USER -t RUNNING -n ss9-node,ss9-part -o %C | awk '{s+=$1} END {print s+0}') most=$SS9_MAX_CORES
@@ -52,28 +51,17 @@ if live=$(squeue -h -u $USER -o %A); then
 fi
 T=/tmp/ss9-$SLURM_JOB_ID; mkdir $T || exit 1; trap 'rm -rf $T' EXIT
 
-gen= ; jobs=$CORES
+jobs=$CORES bind=
 if [ $KIND = node ]; then
   total=$(awk '/MemTotal/ {print int($2/1024)}' /proc/meminfo); fit=$(( (total-24000)/SS9_WORKER_MB ))
-  if grep -q avx512ifma /proc/cpuinfo; then
-    jobs=$((CORES-1)); bash $HERE/generate.sh $((MIN-1)) & gen=$!
-  fi
+  grep -q avx512ifma /proc/cpuinfo && jobs=$((CORES-1)) bind="taskset -c 1-$((CORES-1))"
 else fit=$(( (MEM-2000)/SS9_WORKER_MB )); fi
 [ $jobs -le $fit ] || jobs=$fit
 ( while sleep 60; do echo "$(date +%T) files $(cut -f1 /proc/sys/fs/file-nr) free $(free -m | awk '/Mem/ {print $7}')"; done ) > $T/watch & watch=$!
-[ -z "$gen" ] || bind="taskset -c 1-$((CORES-1))"
-r=0; [ $proofs = no ] || ${bind:-} python3 -I $HERE/share.py $KIT --jobs $jobs --minutes $MIN --tmp $T/work --preload "$SS9_PRELOAD" \
-  --idle $([ $KIND = node ] && echo 20 || echo 5) || r=$?
+$bind python3 -I $HERE/share.py $KIT --jobs $jobs --minutes $((MIN-(SECONDS-began)/60)) --tmp $T/work --preload "$SS9_PRELOAD" \
+  --idle $([ $KIND = node ] && echo 20 || echo 5) & run=$!
+trap 'kill $run 2>/dev/null; wait $run; kill $watch 2>/dev/null; rm -rf $T' TERM EXIT      # share.py saves unfinished work
+wait $run
 [ -s $T/watch ] && echo "most open files $(sort -k3 -n $T/watch | tail -1 | cut -d' ' -f3), least free memory $(sort -k5 -n $T/watch | head -1 | cut -d' ' -f5) MB"
-kill $watch 2>/dev/null
 bash $HERE/finish.sh check
-if [ $r = 4 ]; then
-  touch $HERE/STOP; say "STOP: too many failed tasks, seen by job $SLURM_JOB_ID on $(uname -n)"
-  [ -z "$gen" ] || wait $gen        # the generator does not depend on the proofs
-elif [ -n "$gen" ] && kill -0 $gen 2>/dev/null; then
-  # The proofs have caught up with the generator, which keeps its node. Look for new tasks until the end.
-  while kill -0 $gen 2>/dev/null && [ $((MIN-(SECONDS-began)/60)) -gt 12 ]; do
-    sleep 300; [ -e $HERE/STOP ] || ${bind:-} python3 -I $HERE/share.py $KIT --jobs $jobs --minutes $((MIN-(SECONDS-began)/60)) --tmp $T/work --preload "$SS9_PRELOAD" --idle 2 | tail -1
-  done; wait $gen
-fi
 true

@@ -39,3 +39,10 @@ digest of each file and the complete audit agree with the values that were alrea
 
 With queue waits this points to the first days of January 2027. The time for the last joins and the final audit is a guess, because nobody has run
 them at this size.
+
+## Changes during the run
+
+* **25 December, files on the shared disk.** The first version ran `./run work` directly in the shared kit. It created a folder and a file for each
+  finished year, about 5,000 of each per hour and full node. Nodes of this run and of another one on the same cluster began to hang in
+  `mkdir` and `open` for new files. Since then every job works in a node-local copy of the kit and appends its results to one pack
+  file, see [`cluster/README.md`](../../applications/planetary-stability/cluster/README.md). The kit, the checker and the format of the records are unchanged.

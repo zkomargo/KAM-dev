@@ -9,7 +9,7 @@ export SS9_PACKAGES=/path/to/.lake/packages         # built Mathlib at the revis
 export SS9_PRELOAD=/path/to/fewmaps.so FEWMAPS_BYTES=400000   # applications/sjsu/conditioning/fewmaps.c, may be empty
 export SS9_WORKER_MB=1800                           # memory per worker, node-local scratch in memory included; 1200 measured
 export SS9_SBATCH="--account=ACCOUNT"               # options of every job
-export SS9_FINISH="--partition=QUEUE --cpus-per-task=2 --mem=32G --time=1-00:00:00"
+export SS9_FINISH="--partition=QUEUE --cpus-per-task=2 --time=1-00:00:00"       # memory is added
 export SS9_MILESTONES="50000 100000 250000 500000 750000 1000000"
 export SS9_MAX_NODES=32                             # nodes of all running jobs of this user
 export SS9_MAX_WHOLE=2 SS9_MAX_CORES=200 SS9_MAX_JOBS=15      # whole nodes, cores and jobs of this run

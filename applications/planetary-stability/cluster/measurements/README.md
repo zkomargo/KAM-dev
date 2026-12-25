@@ -38,3 +38,10 @@ Xeon CPU Max 9468 with 96 cores: one generator and 95 proof workers. The generat
 there, 1.4 times the time on the idle node. The first 25-year tasks took about 1,700 CPU seconds each, including
 the replay to their starting year. All workers together used 113 GB, temporary files in memory included, which is
 1.2 GB each. The system had about 29,000 open files with `fewmaps.so`.
+
+## The first 250 years
+
+`first250.json` is the output of `./run prefix 250` on this cluster, in a node-local copy of the production kit, from records of
+the production run. Two node types gave the same result. The steps, the digest of the joined theorem and the digest of the log of assumptions are
+equal to those in [`cost/early/verified.json`](../../cost/early/verified.json). The digest of the engine is not: it covers the `lean` executable,
+which has a different digest here. This repeats a known result and adds nothing to the 275 years that were proved before.

@@ -7,7 +7,8 @@ set -uo pipefail
 . ${SS9_RUN:?folder of env.sh}/env.sh; umask 077
 began=$SECONDS job=$SLURM_JOB_ID me=${SLURM_JOB_ID}n${SLURM_PROCID:-0} cores=$SLURM_CPUS_ON_NODE    # several nodes of a job need different names
 # Above the limit of whole nodes the first nodes of this job are given back.
-own=$(squeue -h -u $USER -n ss9-node -t RUNNING -o %A | wc -l); others=1; declare -F guests > /dev/null && others=$(guests)
+own=$(squeue -h -u $USER -n ss9-node -t RUNNING -o %A | grep -c .); others=1; declare -F guests > /dev/null && others=$(guests)
+[[ $own$others =~ ^[0-9]+$ && -n $others ]] || own=0 others=1                    # no count: start
 if [ ${SLURM_PROCID:-0} -lt $((own+others-SS9_MAX_WHOLE)) ]; then say "guest $me: $own nodes and $others guests, given back"; exit 0; fi
 if [ -n "${SS9_GUEST_CLEAN:-}" ]; then
   start=$(squeue -h -j $job -o %S) && [ -n "$start" ] &&

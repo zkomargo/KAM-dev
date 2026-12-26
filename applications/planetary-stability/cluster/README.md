@@ -14,6 +14,7 @@ joined theorem.
 | [`measure.sh`](measure.sh) | The measurement of [`cost/calibrate.py`](../cost/calibrate.py) in a fresh pilot kit, on the node type where the job runs. |
 | [`bench.sh`](bench.sh) | Speed of the serial generator on a node type, with each end state compared to the published digest. |
 | [`job.sh`](job.sh) | One Slurm job. It keeps to the limits of the site and of the run, queues the waiting jobs that are missing and starts the script below. |
+| [`guest.sh`](guest.sh) | The same on a whole node that belongs to a job of another run of the same user, for the time that this job has left. |
 | [`share.py`](share.py) | Runs the proof tasks, the joins and audit of finished stages and the one serial generator in a node-local copy of the kit, with claims, retries and a brake. |
 | [`finish.sh`](finish.sh) | When all stages of a milestone are complete: `finish` and `audit` in a local copy of the kit, a copy of the result to permanent storage, and once more `./run audit`. |
 | [`conclude.py`](conclude.py) | `finish` and `audit` of the kit with the stages checked side by side. |

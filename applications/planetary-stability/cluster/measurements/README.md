@@ -49,6 +49,8 @@ The checks took 8 ms for each year, 127 ms for a join of level 1 and 217 ms for 
 The audit is serial. In the complete stage the 3,320 joins of levels 1 to 3 that were still missing took 7,824 CPU seconds.
 Each process of level 1 makes 25 joins in about 68 s. `audit-stage` for the complete stage took 1,120 s on one busy Xeon Gold 6148 node.
 
+The last step for 50,000 years, `finish` and then `audit`, took 978 s and 959 s on one busy Xeon Gold 6148 core, with 1.1 GB of memory.
+
 ## The first 250 years
 
 `first250.json` is the output of `./run prefix 250` on this cluster, in a node-local copy of the production kit, from records of

@@ -6,9 +6,9 @@ Run note, begun 25 December 2026. Baseline `346788fd7`. It records the productio
 
 ## What is proved and what is not
 
-**Proved in Lean before this run: 275 years from the epoch.** The present run has completed single 25-year tasks of
-the first two stages. They count as a theorem only when their stage is complete and `./run finish` has joined and imported them.
-Until a row below says so, nothing longer than 275 years is proved.
+**Proved in Lean: 50,000 years from the epoch, since 26 December 2026.** Before this run it was 275 years. The receipts are in
+[`cluster/results`](../../applications/planetary-stability/cluster/results/README.md). Completed 25-year tasks beyond that count as a theorem only
+when their stage is complete and `./run finish` has joined and imported them. Until a row below says so, nothing longer than 50,000 years is proved.
 
 The target is `LongCertified.epoch` and `LongCertified.nearby` for the model SS9-1969: Sun, Mercury to Neptune with
 Earth and Moon as one mass, and Pluto, as Newtonian point masses, forward in time from JD 2440400.5. The theorem would
@@ -19,7 +19,7 @@ as described in the application. A checkpoint of the generator is numerical data
 | Years from the epoch | Status |
 |---:|---|
 | 275 | proved earlier, published |
-| 50,000 | all 2,000 parts and their joins done, `audit-stage` passed on 25 December; `finish` and `audit`, which make and import the theorem, are queued |
+| 50,000 | **proved**, `finish` and `audit` passed on 26 December |
 | 100,000 | tasks running |
 | 150,000 to 250,000 | planned, checkpoints ready |
 | 1,000,000 | checkpoints being generated |
@@ -34,13 +34,13 @@ digest of each file and the complete audit agree with the values that were alrea
 
 * The official measurement projects 15,200 to 17,500 CPU-hours on two node types. Full high-bandwidth nodes need about 1,700 CPU seconds
   per 25-year task, which is about 18,900 CPU-hours for 40,000 tasks. The published estimate was 10,000 to 13,500 on a faster processor.
-* The generator needs about 150 s for 250 years on a full node with AVX-512 IFMA. The remaining 750,000 years take about 5.2 days
-  without interruption. No other step can shorten that.
-* The proof work keeps pace with the generator if it has about 150 cores on average.
+* The serial generator needs about 150 s for 250 years on a full node with AVX-512 IFMA, about 5.2 days for the remaining 750,000 years.
+  A faster way is being tested.
+* The last step for 50,000 years took 16 minutes for `finish` and 16 minutes for `audit`, on one core. Both check every record, so for a million
+  years they would take about 11 hours one after the other.
 
 In the afternoon of 25 December one full node and a few shared cores finished 273 tasks in 74 minutes, about 220 per hour. At that rate the
-40,000 tasks take 7.5 days, not counting queue waits. So the end is in the first days of January 2027 at the earliest. The time for the last joins and the final audit is a guess, because nobody has run
-them at this size.
+40,000 tasks take 7.5 days, not counting queue waits. The date of the end depends mostly on the number of nodes.
 
 ## Changes during the run
 

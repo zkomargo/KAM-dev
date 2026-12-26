@@ -123,10 +123,23 @@ def main():
         assert n["stages"][0]["done"] == [40, 50, 4, 1, 1] and n["claims"] == 0 and n["failures"] == 2 and not n["given_up"], n
         assert sp.check_output([sys.executable, "-B", small, kit, "--joined"], text=True) == "50000\n"
 
+        # A job that ends in the middle of its joins keeps them, and the next one goes on from there.
+        p = runner("k", [2], "--jobs", "2", FAKE_SLEEP=".05")
+        while sum(c.startswith("2 1 ") for c in lines()) < 8:
+            assert p.poll() is None, p.communicate()
+            time.sleep(.05)
+        p.send_signal(signal.SIGTERM)
+        end(p, 5)
+        kept = count("2")["stages"][0]["done"]
+        assert kept[0] == 40 and 8 <= kept[1] < 50 and kept[2:] == [0, 0, 0] and count("2")["claims"] == 0, kept
+        end(runner("l", [2], "--jobs", "2", "--idle", ".05"), 3)
+        got = [c for c in lines() if c.startswith("2 ")]
+        assert len(got) == len(set(got)) and lines().count("audit 2") == 1 and count("2")["stages"][0]["done"] == [40, 50, 4, 1, 1], got
+
         # Stages without inputs are not planned. A spare generator gives way to a fast one, which goes on at the same year.
         g = runner("g", [5], "--jobs", "2", "--generator", "spare", "--idle", ".1", FAKE_LAST="299750")
         time.sleep(3)
-        assert not any(c.startswith("plan") for c in lines())
+        assert "plan 5" not in lines()
         h = runner("h", [5], "--jobs", "2", "--generator", "fast", "--idle", ".1", "--minutes", "2", "--join-minutes", "0", FAKE_LAST="300000", FAKE_SLEEP=".001")
         time.sleep(3)
         assert " gives way at year 2" in (d/"story").read_text()
@@ -185,7 +198,7 @@ def main():
         assert q.returncode and "damaged result" in q.stderr, q
         extra = [f for f in shared() if f not in before and f != "packs" and not (f.startswith("packs/") and f.endswith((".pack", ".log")))]
         assert not extra, extra
-    print("share.py: stop and resume, two runners, joins and audit, retry with full coefficients, plain records, handover of the")
+    print("share.py: stop and resume, two runners, joins and audit, interrupted joins, retry with full coefficients, plain records, handover of the")
     print("generator, STOP, lost job, brake, export, damaged pack, and no shared files other than the packs: passed")
 
 

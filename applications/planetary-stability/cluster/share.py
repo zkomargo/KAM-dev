@@ -373,6 +373,9 @@ class Runner:
                 self.kit.plan(s)
                 self.kit.inputs((s+1)*SPAN)
                 self.kit.records(s, [0])
+                for name in self.middle(s):      # joins that an earlier job has made
+                    if name in sh.files:
+                        sh.get(name, self.kit.work)
                 self.join = s
             else:
                 self.kit.plan(s)
@@ -384,6 +387,15 @@ class Runner:
                 more = " --full-coefficients" if sh.tries(key) == TRIES-1 else ""
                 self.start(key, [f"work {s} 0 {i} --compact{more}"])
 
+    def middle(self, s):
+        """Joins of levels 1 to 3. They are saved as soon as they exist all, or when the job ends; level 4 only with the audit."""
+        return [slot(s, k, i) for k in (1, 2, 3) for i in range(SLOTS[k])]
+
+    def save_joins(self):
+        names = [n for n in self.middle(self.join) if n not in self.shared.files and (self.kit.work/n).exists()]
+        if names:
+            self.shared.put(self.kit.work, names)
+
     def joins(self, free):
         """Joins of a stage, level after level, and its audit, in the local copy."""
         s, sh, n = self.join, self.shared, 0
@@ -393,6 +405,8 @@ class Runner:
             todo = [i for i in range(SLOTS[level]) if f"slot{i:05d}.xz" not in have]
             if not todo:
                 continue
+            if level == 4:
+                self.save_joins()
             for g in sorted({i//GROUP[level] for i in todo}):
                 key = f"s{s:02d}-l{level}-{g:05d}"
                 if sh.tries(key) >= TRIES:
@@ -459,7 +473,7 @@ class Runner:
     def finished(self, s, log):
         report = f"audits/stage{s:02d}.txt"
         store(self.kit.work/report, log.read_bytes())
-        self.shared.put(self.kit.work, [report, *(slot(s, k, i) for k in range(1, 5) for i in range(SLOTS[k]))])
+        self.shared.put(self.kit.work, [report, *(n for n in self.middle(s) if n not in self.shared.files), slot(s, 4, 0)])
         self.join = None
         self.shared.say("free", keys=[f"s{s:02d}-join"])
         self.story(f"stage {s} is joined and audited, through year {(s+1)*SPAN}")
@@ -556,6 +570,8 @@ class Runner:
                          and f"{folder}/{n}" not in self.shared.files]
         if keep:
             self.shared.put(self.kit.work, keep)
+        if self.join is not None:
+            self.save_joins()
         if self.generator:
             self.end_generator()
             self.story(f"generator of job {self.shared.job} ends at year {self.kit.latest()}")

@@ -68,7 +68,8 @@ python3 share.py KIT --export 50000 --into /local/folder    # about 5 GB for eac
   low system limit about 20 of them exhaust it for everybody. [`fewmaps.c`](../../sjsu/conditioning/fewmaps.c)
   avoids that. It changes how files are read, not what is read.
 * **Memory.** If `/tmp` is in memory, the temporary proposals of each worker and the local copy of the kit count too.
-  The joins of a stage need about 5 GB for its records.
+  The joins of a stage need about 5 GB for its records. If the job ends too early, finished joins are kept and the next
+  job goes on from there.
 * **Retries.** The third and last attempt of a 25-year task uses `--full-coefficients`, as the worker guide advises.
   A task that fails three times is left alone. Its stage then cannot be joined, and the final step for
   that stage never starts.

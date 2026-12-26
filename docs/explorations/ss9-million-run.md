@@ -7,7 +7,7 @@ Run note, begun 25 December 2026. Baseline `346788fd7`. It records the productio
 ## What is proved and what is not
 
 **Proved in Lean before this run: 275 years from the epoch.** The present run has completed single 25-year tasks of
-the first stage. They count as a theorem only when their stage is complete and `./run finish` has joined and imported them.
+the first two stages. They count as a theorem only when their stage is complete and `./run finish` has joined and imported them.
 Until a row below says so, nothing longer than 275 years is proved.
 
 The target is `LongCertified.epoch` and `LongCertified.nearby` for the model SS9-1969: Sun, Mercury to Neptune with
@@ -19,8 +19,9 @@ as described in the application. A checkpoint of the generator is numerical data
 | Years from the epoch | Status |
 |---:|---|
 | 275 | proved earlier, published |
-| 50,000 | tasks running |
-| 100,000 to 250,000 | planned, checkpoints ready |
+| 50,000 | all 2,000 parts and their joins done, `audit-stage` passed on 25 December; `finish` and `audit`, which make and import the theorem, are queued |
+| 100,000 | tasks running |
+| 150,000 to 250,000 | planned, checkpoints ready |
 | 1,000,000 | checkpoints being generated |
 
 ## Inputs
@@ -50,3 +51,6 @@ them at this size.
 * **25 December, hanging jobs.** Two jobs hung on two nodes before their script began. The run now has a list of the jobs it wants, and
   every job queues the missing ones, so such a job no longer ends a chain. Successors on shared nodes wait for the running job. Before, two jobs could run
   in one queue for a time, which was more than the run is meant to use.
+* **25 December, joins.** The job that took the joins of the first stage had four cores and too little time left, and the first version of `share.py` would
+  have lost them. The joins were made on the full node by a separate script with the same code and were audited on another node. Since then `share.py` saves
+  finished joins, and the next job goes on from there.

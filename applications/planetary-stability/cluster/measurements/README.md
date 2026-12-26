@@ -39,6 +39,16 @@ there, 1.4 times the time on the idle node. The first 25-year tasks took about 1
 the replay to their starting year. All workers together used 113 GB, temporary files in memory included, which is
 1.2 GB each. The system had about 29,000 open files with `fewmaps.so`.
 
+In its slot of eight hours such a node finished 1,593 tasks, none failed, with 718 CPU-hours. The largest process had 781 MB,
+and at least 276 GB of memory stayed free.
+
+## The joins of a stage
+
+A small test first: the first 205 parts of stage 0, their 341 joins of levels 1 to 3, and then the checks of `audit-stage` on them. All passed.
+The checks took 8 ms for each year, 127 ms for a join of level 1 and 217 ms for one of level 2, which gives about 14 minutes for a whole stage.
+The audit is serial. In the complete stage the 3,320 joins of levels 1 to 3 that were still missing took 7,824 CPU seconds.
+Each process of level 1 makes 25 joins in about 68 s. `audit-stage` for the complete stage took 1,120 s on one busy Xeon Gold 6148 node.
+
 ## The first 250 years
 
 `first250.json` is the output of `./run prefix 250` on this cluster, in a node-local copy of the production kit, from records of

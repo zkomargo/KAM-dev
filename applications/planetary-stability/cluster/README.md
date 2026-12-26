@@ -17,6 +17,7 @@ joined theorem.
 | [`guest.sh`](guest.sh) | The same on a whole node that belongs to a job of another run of the same user, for the time that this job has left. |
 | [`share.py`](share.py) | Runs the proof tasks, the joins and audit of finished stages and the one serial generator in a node-local copy of the kit, with claims, retries and a brake. |
 | [`finish.sh`](finish.sh) | When all stages of a milestone are complete: `finish` and `audit` in a local copy of the kit, a copy of the result to permanent storage, and once more `./run audit`. If the queue for that job is long, `finish.sh now YEAR` does it at once on a node of the run. It ends with that node's job, so it does not suit the last milestone, after which the nodes run out of tasks and stop. |
+| [`last.sh`](last.sh) | For the last milestone: a job on a whole node that works like the others and does the final step on the same node as soon as all stages are complete. |
 | [`conclude.py`](conclude.py) | `finish` and `audit` of the kit with the stages checked side by side. |
 | [`leap/`](leap/leap.cpp) | A program for many cores that computes the states ahead (`leap.cpp`, `build.sh`), and the call of the original generator for one interval (`interval.py`). |
 | [`test_job.py`](test_job.py) | Tests the limits and successors of `job.sh` with a fake `squeue` and `sbatch`. |

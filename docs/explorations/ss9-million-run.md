@@ -25,7 +25,7 @@ as described in the application. A checkpoint of the generator is numerical data
 | 100,000 | **proved**, `finish` and `audit` passed on 26 December |
 | 250,000 | **proved**, `finish` and `audit` passed on 26 December |
 | 500,000 | **proved**, `finish` and `audit` passed on 26 December |
-| 750,000 | **proved**, `finish` and `audit` passed on 26 December; `./run audit` not ended yet |
+| 750,000 | **proved**, `finish` and `audit` passed on 26 December |
 | 1,000,000 | **proved**, `finish` and `audit` passed on 26 December; `./run audit` not ended yet |
 
 ## Inputs

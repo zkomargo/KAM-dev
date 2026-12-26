@@ -29,7 +29,7 @@ echo "$*" >> $SS9_RUN/queued; echo 999
 '''
 
 
-def run(table, *args, job=None, down=False, **env):
+def run(table, *args, job=None, down=False, end=False, **env):
     with tempfile.TemporaryDirectory() as tmp:
         t = pathlib.Path(tmp)
         (t / "bin").mkdir()
@@ -41,6 +41,8 @@ def run(table, *args, job=None, down=False, **env):
         (t / "table").write_text("".join(line + "\n" for line in table))
         if down:
             (t / "down").touch()
+        if end:
+            (t / "END").touch()
         # A started job ends here before it does any work: the rest needs Slurm and the kit.
         text = (t / "job.sh").read_text()
         assert text.count("\nT=/tmp/ss9-$SLURM_JOB_ID") == 1 and text.count("\n# Folders of our own") == 1
@@ -77,6 +79,9 @@ assert run(nodes, "submit", *NODE, WHOLE="2")[1] == {"big": "afterany:1?afterany
 # A starting job queues its successor and works.
 out, jobs = run(two[:2], "part", *A, job=("2", "ss9-part"))
 assert "WORK" in out and jobs == {"big": "afterany:1", "a": "afterany:2", "b": ""}, (out, jobs)
+# With the file END it still works, but queues nothing.
+out, jobs = run(two[:2], "part", *A, job=("2", "ss9-part"), end=True)
+assert "WORK" in out and jobs == {} == run([], "ensure", end=True)[1], (out, jobs)
 # The one that started later gives way, whatever its number, and the older one goes on.
 out, jobs = run(two, "part", *A, job=("3", "ss9-part"))
 assert "WORK" not in out and "job 2 runs in a" in out and jobs["a"].endswith(" later"), (out, jobs)

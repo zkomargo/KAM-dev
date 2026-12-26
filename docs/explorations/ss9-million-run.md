@@ -6,14 +6,16 @@ Run note, begun 25 December 2026. Baseline `346788fd7`. It records the productio
 
 ## What is proved and what is not
 
-**Proved in Lean: 500,000 years from the epoch, since 26 December 2026.** Before this run it was 275 years. The receipts are in
-[`cluster/results`](../../applications/planetary-stability/cluster/results/README.md). Completed 25-year tasks beyond that count as a theorem only
-when their stage is complete and `./run finish` has joined and imported them. Until a row below says so, nothing longer than 500,000 years is proved.
+**Proved in Lean: 1,000,000 years from the epoch, since 26 December 2026, 14:45.** Before this run it was 275 years. The receipts are in
+[`cluster/results`](../../applications/planetary-stability/cluster/results/README.md). `finish` and `audit` checked all records and imported the
+theorem, on two nodes independently. The unchanged `./run audit` of the kit, on one core, repeats this once more; the table says where it has ended.
+Nothing longer than 1,000,000 years is proved.
 
-The target is `LongCertified.epoch` and `LongCertified.nearby` for the model SS9-1969: Sun, Mercury to Neptune with
-Earth and Moon as one mass, and Pluto, as Newtonian point masses, forward in time from JD 2440400.5. The theorem would
-give existence, bounds on all distances and each osculating semimajor axis within 3% of its reference value. It says nothing about
-relativity, other bodies or the uncertainty of the observations. The proofs use `native_decide` and trust the Lean compiler
+The theorems are `LongCertified.epoch` and `LongCertified.nearby` for the model SS9-1969: Sun, Mercury to Neptune with
+Earth and Moon as one mass, and Pluto, as Newtonian point masses, forward in time from JD 2440400.5. They
+give existence and uniqueness of the motion, bounds on all distances and each osculating semimajor axis within 3% of its reference value.
+`nearby` says the same for all initial states within 10⁻³² of that of the model, in the coordinates and the norm of the Lean statement.
+They say nothing about relativity, other bodies or the uncertainty of the observations. The proofs use `native_decide` and trust the Lean compiler
 as described in the application. A checkpoint of the generator is numerical data and proves nothing.
 
 | Years from the epoch | Status |
@@ -23,7 +25,8 @@ as described in the application. A checkpoint of the generator is numerical data
 | 100,000 | **proved**, `finish` and `audit` passed on 26 December |
 | 250,000 | **proved**, `finish` and `audit` passed on 26 December |
 | 500,000 | **proved**, `finish` and `audit` passed on 26 December |
-| 1,000,000 | all checkpoints confirmed by the original generator, tasks running |
+| 750,000 | **proved**, `finish` and `audit` passed on 26 December; `./run audit` not ended yet |
+| 1,000,000 | **proved**, `finish` and `audit` passed on 26 December; `./run audit` not ended yet |
 
 ## Inputs
 
@@ -40,13 +43,17 @@ digest of each file and the complete audit agree with the values that were alrea
 * The last step for 50,000 years took 16 minutes for `finish` and 16 minutes for `audit`, on one core. Both check every record, so for a million
   years they would take about 11 hours one after the other. [`conclude.py`](../../applications/planetary-stability/cluster/conclude.py) checks the stages side by side.
   For 100,000 years with two cores beside 95 workers it took 16 minutes for `finish` and 24 minutes for `audit`,
-  for 250,000 years with five cores 13 and 12 minutes, and for 500,000 with ten cores 12 and 11 minutes.
+  for 250,000 years with five cores 13 and 12 minutes, for 500,000 with ten cores 12 and 11 minutes,
+  and for 1,000,000 with twenty cores 15 and 13 minutes.
   The unchanged `./run audit` of the kit on one core took 102 minutes for 500,000 years.
 
 In the afternoon of 25 December one full node and a few shared cores finished 273 tasks in 74 minutes, about 220 per hour. At that rate the
 40,000 tasks take 7.5 days, not counting queue waits. The date of the end depends mostly on the number of nodes.
 In the morning of 26 December 17 to 20 full nodes, 16 of them with high-bandwidth memory, finished about 3,900 per hour,
 and between 11:00 and noon 19 to 24 full nodes about 3,800 per hour. Each time a node changes jobs, it can take up to 25 minutes until its first tasks end.
+
+The first job started on 25 December at 12:21. The last of the 40,000 tasks ended on 26 December at 13:55 and the last step at 14:45, 26 hours after the start.
+The records of the 20 stages add up to 15,938 CPU-hours. The logs of the jobs list no failed proof task.
 
 ## Changes during the run
 

@@ -42,6 +42,7 @@ the run never holds more slots in a queue than it asked for, nor more than `SS9_
 gives its cores back, and one with several nodes gives back those above the limit. On each of its nodes `guest.sh` does the work.
 All nodes share the tasks through the files described below.
 
+At the end of the run, when all proof tasks are claimed, create the file `END` in `SS9_RUN` and cancel the waiting jobs. The running ones then queue no more.
 To halt the proof tasks, create the file `STOP` in `SS9_RUN`. The generator goes on. `share.py` creates
 the same stop by itself after 10 failures in a row on one node or 40 in total. `share.py KIT --count`
 names the tasks that were given up, and `share.py KIT --forgive TASK` has them tried again. The output of

@@ -10,7 +10,7 @@
 # SS9_REQUESTS says how many jobs this run may have at the same time in each queue. SS9_MAX_PART and SS9_MAX_WHOLE limit the cores
 # of shared nodes and the whole nodes in all queues together. The nodes of guest.sh count too if env.sh has a function `guests`
 # that prints their number. Every running job has one waiting job that takes its place.
-# The site is described by the file env.sh; see env.example.sh.
+# The site is described by the file env.sh; see env.example.sh. The file END in the same folder ends the chain: no job queues another one.
 set -uo pipefail
 HERE=${SS9_RUN:?folder of env.sh}; . $HERE/env.sh
 KIT=$SS9_KIT; umask 077
@@ -42,6 +42,7 @@ submit() { # KIND PARTITION CORES MEMORY TIME LEAST [SBATCH OPTIONS]
   local jobs; jobs=$(ours) && send $(missing "$jobs" $1 $2 one) "$@"; }
 # Many jobs may start or end together, and each looks for missing jobs, so one after the other.
 ensure() { # [SBATCH OPTIONS]
+  [ ! -e $HERE/END ] || return 0
   local lock=$HERE/ensure.lock k
   for k in {1..40}; do
     if mkdir $lock 2>/dev/null; then ensure_locked "$@"; k=$?; rmdir $lock; return $k; fi

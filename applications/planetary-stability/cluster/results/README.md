@@ -9,9 +9,12 @@ One folder for each milestone, with the receipts of the last step on the cluster
 | `audit.txt` | Output of `./run audit YEAR --compact`, which repeats these checks and the import |
 | `record.json` | Digests of the Lean file, of the compiled theorem and of Lean's list of assumptions |
 
-The two outputs differ only in the time for the import. The compiled theorem and the list of assumptions, about 24 MB for 50,000 years, are not in the
-repository, and neither are the records of the single tasks. These receipts alone therefore do not let a reader check the theorem.
+The two outputs differ only in the time for the import and in the order of the stages. From 100,000 years on, `finish` ran through
+[`conclude.py`](../conclude.py), which checks the stages side by side. `audit.txt` is always from the unchanged `./run audit` of the kit.
+The compiled theorem and the list of assumptions, about 24 MB for 50,000 years and 90 MB for 100,000, are not in the repository,
+and neither are the records of the single tasks. These receipts alone therefore do not let a reader check the theorem.
 
 | Years | Steps | Assumptions of `LongCertified.epoch` and of `LongCertified.nearby`, as listed by `#print axioms` |
 |---:|---:|---|
 | 50,000 | 6,469,630 | `propext`, `Classical.choice`, `Quot.sound`, and 50,000 of `native_decide`, one for each year |
+| 100,000 | 12,921,502 | the same three, and 100,000 of `native_decide`, one for each year |

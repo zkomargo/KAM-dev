@@ -16,7 +16,7 @@ joined theorem.
 | [`job.sh`](job.sh) | One Slurm job. It keeps to the limits of the site and of the run, queues the waiting jobs that are missing and starts the script below. |
 | [`guest.sh`](guest.sh) | The same on a whole node that belongs to a job of another run of the same user, for the time that this job has left. |
 | [`share.py`](share.py) | Runs the proof tasks, the joins and audit of finished stages and the one serial generator in a node-local copy of the kit, with claims, retries and a brake. |
-| [`finish.sh`](finish.sh) | When all stages of a milestone are complete: `finish` and `audit` in a local copy of the kit, a copy of the result to permanent storage, and once more `./run audit`. |
+| [`finish.sh`](finish.sh) | When all stages of a milestone are complete: `finish` and `audit` in a local copy of the kit, a copy of the result to permanent storage, and once more `./run audit`. If the queue for that job is long, `finish.sh now YEAR` does it at once on a node of the run. |
 | [`conclude.py`](conclude.py) | `finish` and `audit` of the kit with the stages checked side by side. |
 | [`leap/`](leap/leap.cpp) | A program for many cores that computes the states ahead (`leap.cpp`, `build.sh`), and the call of the original generator for one interval (`interval.py`). |
 | [`test_job.py`](test_job.py) | Tests the limits and successors of `job.sh` with a fake `squeue` and `sbatch`. |
@@ -34,7 +34,8 @@ python3 share.py KIT --count                   # progress, without starting anyt
 ```
 
 `SS9_REQUESTS` lists the jobs that the run wants in each queue. Two numbers may follow: how many of them may run there at the same
-time (else 1), and the most nodes of such a job (else 1). Every job queues the ones that are missing when it starts and when it ends, so the run goes on if a
+time (else 1), and the most nodes of such a job (else 1). That number must not be above the node limit of the queue (`sinfo -o "%P %s"`),
+otherwise the job waits for ever with the reason `PartitionNodeLimit`. Every job queues the ones that are missing when it starts and when it ends, so the run goes on if a
 job hangs before its script begins. Each running job has one waiting job that takes its place (`--dependency=afterany`), so
 the run never holds more slots in a queue than it asked for, nor more than `SS9_MAX_WHOLE` whole nodes. A job that starts over a limit
 gives its cores back, and one with several nodes gives back those above the limit. On each of its nodes `guest.sh` does the work.

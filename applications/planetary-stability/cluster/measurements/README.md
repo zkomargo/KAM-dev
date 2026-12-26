@@ -60,6 +60,10 @@ the replay to their starting year. All workers together used 113 GB, temporary f
 In its slot of eight hours such a node finished 1,593 tasks, none failed, with 718 CPU-hours. The largest process had 781 MB,
 and at least 276 GB of memory stayed free.
 
+On 26 December the first 25-year tasks between the years 50,000 and 100,000 took 1,683 s on average on such nodes with 95 workers, and 1,708 s on
+a Xeon Gold 6148 node with 40 workers (382 and 34 tasks, wall time, 1.02 times the CPU time). That is 203 and 84 tasks an hour. These nodes also confirmed
+states. At least 278 GB and 134 GB of memory stayed free, with at most 28,416 and 11,920 open files.
+
 ## The joins of a stage
 
 A small test first: the first 205 parts of stage 0, their 341 joins of levels 1 to 3, and then the checks of `audit-stage` on them. All passed.

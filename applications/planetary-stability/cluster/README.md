@@ -33,11 +33,12 @@ bash $SS9_RUN/job.sh submit node QUEUE 96 0 04:00:00 01:00:00       # one more j
 python3 share.py KIT --count                   # progress, without starting anything
 ```
 
-`SS9_REQUESTS` lists the jobs that the run wants in each queue and, as the last number, how many of them may run there at the same
-time (1 if there is no number). Every job queues the ones that are missing when it starts and when it ends, so the run goes on if a
+`SS9_REQUESTS` lists the jobs that the run wants in each queue. Two numbers may follow: how many of them may run there at the same
+time (else 1), and the most nodes of such a job (else 1). Every job queues the ones that are missing when it starts and when it ends, so the run goes on if a
 job hangs before its script begins. Each running job has one waiting job that takes its place (`--dependency=afterany`), so
 the run never holds more slots in a queue than it asked for, nor more than `SS9_MAX_WHOLE` whole nodes. A job that starts over a limit
-gives its cores back. All jobs use one node. More nodes means more jobs, and they share the tasks through the files described below.
+gives its cores back, and one with several nodes gives back those above the limit. On each of its nodes `guest.sh` does the work.
+All nodes share the tasks through the files described below.
 
 To halt the proof tasks, create the file `STOP` in `SS9_RUN`. The generator goes on. `share.py` creates
 the same stop by itself after 10 failures in a row on one node or 40 in total. `share.py KIT --count`

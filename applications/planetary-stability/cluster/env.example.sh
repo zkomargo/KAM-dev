@@ -13,7 +13,7 @@ export SS9_FINISH="--partition=QUEUE --time=1-00:00:00"          # the last step
 export SS9_MILESTONES="50000 100000 250000 500000 750000 1000000"
 export SS9_MAX_NODES=32                             # nodes of all running jobs of this user
 export SS9_MAX_WHOLE=1 SS9_MAX_PART=44 SS9_MAX_JOBS=15        # whole nodes, cores of shared nodes and jobs of this run
-# What the run asks for: KIND QUEUE CORES MEMORY TIME LEAST [JOBS], separated by semicolons, each queue once. See job.sh.
+# What the run asks for: KIND QUEUE CORES MEMORY TIME LEAST [JOBS [NODES]], separated by semicolons, each queue once. See job.sh.
 export SS9_REQUESTS="node QUEUE 96 0 7-00:00:00 02:00:00 1; part SHAREDQUEUE 16 31000 2-00:00:00 02:00:00"
 export SS9_LEAP=                                    # program made by leap/build.sh; empty: the serial generator alone
 export SS9_LEAP_THREADS=41 SS9_LEAP_LAYOUT=15,5,3,7 # cores for it and their use, see leap.cpp; they should share one processor

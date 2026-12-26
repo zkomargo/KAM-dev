@@ -11,14 +11,15 @@ import tempfile
 HERE = pathlib.Path(__file__).resolve().parent
 ENV = '''export SS9_KIT=$SS9_RUN/kit SS9_LOGS=$SS9_RUN SS9_SBATCH= SS9_PRELOAD= SS9_WORKER_MB=1800 SS9_MAX_NODES=32
 export SS9_MAX_WHOLE=${WHOLE:-1} SS9_MAX_PART=44 SS9_MAX_JOBS=15 USER=me
-export SS9_REQUESTS="node big 96 0 7-00:00:00 02:00:00 ${COUNT:-}; part a 8 16500 2-00:00:00 02:00:00; part b 16 31000 2-00:00:00 02:00:00"
+export SS9_REQUESTS="node big 96 0 7-00:00:00 02:00:00 ${COUNT:-} ${MOST_NODES:-}; part a 8 16500 2-00:00:00 02:00:00; part b 16 31000 2-00:00:00 02:00:00"
 say() { echo "say $*"; }
 '''
 # The table has the columns number, name, queue, state, cores, start, as job.sh asks for them.
 SQUEUE = '''#!/bin/bash
 [ -e $SS9_RUN/down ] && exit 1
 case "$*" in
-  *%D*) awk '$4=="RUNNING" {print 1}' $SS9_RUN/table;;
+  *%j*) cat $SS9_RUN/table;;
+  *%D*) awk '$4=="RUNNING" {print ($8?$8:1)}' $SS9_RUN/table;;
   *%L*) echo 1:59:00;;
   *) cat $SS9_RUN/table;;
 esac
@@ -43,7 +44,7 @@ def run(table, *args, job=None, down=False, **env):
         # A started job ends here before it does any work: the rest needs Slurm and the kit.
         text = (t / "job.sh").read_text()
         assert text.count("\nT=/tmp/ss9-$SLURM_JOB_ID") == 1 and text.count("\n# Folders of our own") == 1
-        (t / "job.sh").write_text(text.split("\n# Folders of our own")[0] + "\necho WORK\n")
+        (t / "job.sh").write_text(text.split("\n# Folders of our own")[0] + "\necho WORK $use\n")
         e = dict(os.environ, SS9_RUN=tmp, PATH=f"{t}/bin:{os.environ['PATH']}", **env)
         if job:
             e |= {"SLURM_JOB_ID": job[0], "SLURM_JOB_NAME": job[1]}
@@ -109,6 +110,14 @@ assert queued([(1, "10", "(null)"), (2, "11", "(null)")], WHOLE="2") == ["aftera
 full = big(*[(i, f"1{i}", "(null)") for i in range(1, 6)])
 assert "WORK" in run(full, *NODE, job=("4", "ss9-node"), **four)[0] and "runs in big" in run(full, *NODE, job=("5", "ss9-node"), **four)[0]
 assert "WORK" in run(full, *NODE, job=("5", "ss9-node"), WHOLE="30", COUNT="5")[0]
+# Jobs with several nodes. They keep what fits below the limits of this run and of the site.
+def start(others, mine, whole, site=0):
+    table = [f"{i+1} ss9-node other RUNNING 96 2026-01-01T10:00:00 (null) {n}" for i, n in enumerate(others)]
+    table += [f"50 ss9-node big RUNNING 384 2026-01-01T12:00:00 (null) {mine}"]+[f"60 other x RUNNING 40 2026-01-01T10:00:00 (null) {site}"]*(site > 0)
+    return run(table, *NODE, job=("50", "ss9-node"), WHOLE=str(whole), COUNT="3", MOST_NODES="4", SLURM_JOB_NUM_NODES=str(mine))[0]
+assert "WORK 4" in start([3, 1], 4, 8) and "WORK 2" in start([3, 1], 4, 6) and "WORK 4" in start([], 4, 24, 28)
+assert "4 whole nodes are in use" in start([3, 1], 4, 4) and "WORK 1" in start([], 4, 24, 31)
+assert "36 nodes of the user" in start([], 4, 24, 32) and "WORK 1" in start([1], 1, 2)
 # If `squeue` does not answer, nothing is queued blindly.
 assert run([], "ensure", down=True)[1] == {}
 print("all checks passed")

@@ -625,6 +625,8 @@ class Runner:
             return
         self.rest = time.time()+20
         sh.refresh()
+        if record(HORIZON) in sh.files or lead(HORIZON) in sh.files:       # another job has just made the last state
+            return
         if self.fast and FAST not in sh.claims[sh.job]:
             sh.say("claim", keys=[FAST])
         if "generator" in sh.held() or "generator" in sh.plain_claims() or not self.fast and FAST in sh.held():

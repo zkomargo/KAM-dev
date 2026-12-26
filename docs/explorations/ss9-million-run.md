@@ -6,9 +6,9 @@ Run note, begun 25 December 2026. Baseline `346788fd7`. It records the productio
 
 ## What is proved and what is not
 
-**Proved in Lean: 100,000 years from the epoch, since 26 December 2026.** Before this run it was 275 years. The receipts are in
+**Proved in Lean: 250,000 years from the epoch, since 26 December 2026.** Before this run it was 275 years. The receipts are in
 [`cluster/results`](../../applications/planetary-stability/cluster/results/README.md). Completed 25-year tasks beyond that count as a theorem only
-when their stage is complete and `./run finish` has joined and imported them. Until a row below says so, nothing longer than 100,000 years is proved.
+when their stage is complete and `./run finish` has joined and imported them. Until a row below says so, nothing longer than 250,000 years is proved.
 
 The target is `LongCertified.epoch` and `LongCertified.nearby` for the model SS9-1969: Sun, Mercury to Neptune with
 Earth and Moon as one mass, and Pluto, as Newtonian point masses, forward in time from JD 2440400.5. The theorem would
@@ -21,8 +21,8 @@ as described in the application. A checkpoint of the generator is numerical data
 | 275 | proved earlier, published |
 | 50,000 | **proved**, `finish` and `audit` passed on 26 December |
 | 100,000 | **proved**, `finish` and `audit` passed on 26 December |
-| 150,000 to 250,000 | tasks running |
-| 1,000,000 | checkpoints being generated |
+| 250,000 | **proved**, `finish` and `audit` passed on 26 December |
+| 1,000,000 | all checkpoints confirmed by the original generator, tasks running |
 
 ## Inputs
 
@@ -38,10 +38,12 @@ digest of each file and the complete audit agree with the values that were alrea
   Since 26 December another program computes the states ahead, in about 8 s for 250 years, and the serial one confirms them, see below.
 * The last step for 50,000 years took 16 minutes for `finish` and 16 minutes for `audit`, on one core. Both check every record, so for a million
   years they would take about 11 hours one after the other. [`conclude.py`](../../applications/planetary-stability/cluster/conclude.py) checks the stages side by side.
-  For 100,000 years with two cores beside 95 workers it took 16 minutes for `finish` and 24 minutes for `audit`.
+  For 100,000 years with two cores beside 95 workers it took 16 minutes for `finish` and 24 minutes for `audit`,
+  for 250,000 years with five cores 13 and 12 minutes.
 
 In the afternoon of 25 December one full node and a few shared cores finished 273 tasks in 74 minutes, about 220 per hour. At that rate the
 40,000 tasks take 7.5 days, not counting queue waits. The date of the end depends mostly on the number of nodes.
+In the morning of 26 December 17 to 20 full nodes, 16 of them with high-bandwidth memory, finished about 3,900 per hour.
 
 ## Changes during the run
 
@@ -58,3 +60,4 @@ In the afternoon of 25 December one full node and a few shared cores finished 27
 * **26 December, states computed ahead.** The serial generator set the earliest possible end. [`leap.cpp`](../../applications/planetary-stability/cluster/leap/leap.cpp)
   computes the same states on many cores. The original generator then recomputes every interval of 250 years from these states, many intervals at the same
   time, and has to give the same end state bit by bit. The records in the kit are those of the original generator, as before.
+  In this way the states of the last 750,000 years took one night. All 3,000 intervals were confirmed at the first attempt.

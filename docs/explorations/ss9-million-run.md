@@ -8,7 +8,8 @@ Run note, begun 25 December 2026. Baseline `346788fd7`. It records the productio
 
 **Proved in Lean: 1,000,000 years from the epoch, since 26 December 2026, 14:45.** Before this run it was 275 years. The receipts are in
 [`cluster/results`](../../applications/planetary-stability/cluster/results/README.md). `finish` and `audit` checked all records and imported the
-theorem, on two nodes independently. The unchanged `./run audit` of the kit, on one core, repeats this once more; the table says where it has ended.
+theorem, on two nodes independently. The unchanged `./run audit` of the kit, on one core,
+then repeated this and agreed at 18:13, as it had for each earlier milestone of this run.
 Nothing longer than 1,000,000 years is proved.
 
 The theorems are `LongCertified.epoch` and `LongCertified.nearby` for the model SS9-1969: Sun, Mercury to Neptune with
@@ -26,7 +27,7 @@ as described in the application. A checkpoint of the generator is numerical data
 | 250,000 | **proved**, `finish` and `audit` passed on 26 December |
 | 500,000 | **proved**, `finish` and `audit` passed on 26 December |
 | 750,000 | **proved**, `finish` and `audit` passed on 26 December |
-| 1,000,000 | **proved**, `finish` and `audit` passed on 26 December; `./run audit` not ended yet |
+| 1,000,000 | **proved**, `finish` and `audit` passed on 26 December |
 
 ## Inputs
 
@@ -45,7 +46,7 @@ digest of each file and the complete audit agree with the values that were alrea
   For 100,000 years with two cores beside 95 workers it took 16 minutes for `finish` and 24 minutes for `audit`,
   for 250,000 years with five cores 13 and 12 minutes, for 500,000 with ten cores 12 and 11 minutes,
   and for 1,000,000 with twenty cores 15 and 13 minutes.
-  The unchanged `./run audit` of the kit on one core took 102 minutes for 500,000 years.
+  The unchanged `./run audit` of the kit on one core took 102 minutes for 500,000 years and about 207 minutes for 1,000,000.
 
 In the afternoon of 25 December one full node and a few shared cores finished 273 tasks in 74 minutes, about 220 per hour. At that rate the
 40,000 tasks take 7.5 days, not counting queue waits. The date of the end depends mostly on the number of nodes.

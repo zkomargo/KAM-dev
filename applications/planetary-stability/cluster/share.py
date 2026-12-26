@@ -20,6 +20,7 @@ every record again in `audit-stage`, `finish` and `audit`.
 
 Order: the serial generator beside everything else, on a suitable node if one
 is running, otherwise on one core of any job until such a node starts; the
+intervals of leap/leap.cpp, if it is used in place of the serial generator; the
 lowest stage first; when the 2000 parts of a stage are done, one job makes all
 its joins and runs `audit-stage`. Finished years of an interrupted part are
 kept in the pack, and the next owner resumes there. Records written as plain
@@ -31,6 +32,7 @@ import hashlib
 import json
 import os
 import shutil
+import random
 import signal
 import socket
 import subprocess as sp
@@ -68,6 +70,23 @@ def input_files(y):
     return [f"inputs/to{y}/{n}" for n in (f"t{y-SAVE}.bin", f"t{y}.bin", "run.log", "timing.log", "record.json")]
 
 
+def lead(y):
+    """A state from leap.cpp. It counts for nothing until the original generator has reached it from the state before."""
+    return f"leap/t{y}.bin"
+
+
+def near(cpus):
+    """Cores in the order of the memory domains, so that threads next to each other share a cache."""
+    domain = {}
+    for d in entries("/sys/devices/system/node"):
+        if d[4:].isdigit():
+            for part in Path(f"/sys/devices/system/node/{d}/cpulist").read_text().strip().split(","):
+                if part:
+                    first, last = (part.split("-")*2)[:2]
+                    domain.update({c: int(d[4:]) for c in range(int(first), int(last)+1)})
+    return sorted(cpus, key=lambda c: (domain.get(c, 0), c))
+
+
 def store(path, data):
     path.parent.mkdir(parents=True, exist_ok=True)
     new = path.with_name(f".new-{path.name}")
@@ -84,6 +103,7 @@ class Shared:
         self.claims, self.last = {}, {}
         self.failed, self.forgiven = {}, {}        # times of failed attempts, and the last time they were forgiven
         self.read, self.handles = {}, {}
+        self.ends, self.again = set(), {}          # jobs that ended, and when to look at a log again
         self.job = None
         self.plain()
         self.refresh()
@@ -120,9 +140,15 @@ class Shared:
         return out
 
     def refresh(self):
+        now = time.time()
         for n in entries(self.packs):
-            if not n.endswith(".log") or n[:-4] == self.job:
+            job = n[:-4]
+            if not n.endswith(".log") or job == self.job:
                 continue
+            # Logs of jobs that ended or were killed do not grow, unless Slurm starts such a job again.
+            if (job in self.ends or now-self.last.get(job, now) > self.stale) and now < self.again.get(n, 0):
+                continue
+            self.again[n] = now+300
             at = self.read.get(n, 0)
             with open(self.packs/n, "rb") as f:
                 f.seek(at)
@@ -138,6 +164,7 @@ class Shared:
 
     def apply(self, job, r):
         self.last[job] = r["t"]
+        self.ends.discard(job)
         mine = self.claims.setdefault(job, {})
         if r["k"] == "claim":
             mine.update({key: r["t"] for key in r["keys"]})
@@ -150,6 +177,8 @@ class Shared:
             self.forgiven.update({key: max(r["t"], self.forgiven.get(key, 0)) for key in r["keys"]})
         elif r["k"] in ("start", "end"):
             mine.clear()
+            if r["k"] == "end":
+                self.ends.add(job)
         elif r["k"] == "put":
             for name, at, size, digest in r["files"]:
                 if self.files.get(name) is None:
@@ -258,6 +287,21 @@ class Kit:
             y += SAVE
         return y
 
+    def newest(self):
+        """Last year of the states, those of leap.cpp included."""
+        y = self.latest()
+        while lead(y+SAVE) in self.shared.files or record(y+SAVE) in self.shared.files:
+            y += SAVE
+        return y
+
+    def state(self, y):
+        """A local file with the state of a year."""
+        if y <= self.through:
+            return self.root/f"data/later/t{y}.bin"
+        name = f"inputs/to{y}/t{y}.bin" if record(y) in self.shared.files else lead(y)
+        self.shared.get(name, self.root/"states")
+        return self.root/"states"/name
+
     def inputs(self, through):
         for y in range(self.through+SAVE, through+1, SAVE):
             if not (self.work/f"inputs/to{y}").exists():
@@ -290,6 +334,8 @@ class Runner:
         self.old = False             # were there jobs that write to the shared folder themselves?
         self.join = None             # the stage whose joins are made here
         self.generator, self.rest = None, 0
+        self.threads, self.layout, self.version = a.leap_threads, a.leap_layout.split(), None
+        self.cores = near(os.sched_getaffinity(0)) if a.leap and hasattr(os, "sched_getaffinity") else []
         self.row, self.good, self.bad, self.cpu, self.peak = 0, 0, 0, 0., 0
 
     def story(self, text):
@@ -309,19 +355,55 @@ class Runner:
         # Keep p: subprocess collects a finished child whose object is gone, and its status would be lost.
         return dict(process=p, seat=seat, log=log, since=time.time())
 
-    def start(self, key, calls):
+    def leap_cores(self):
+        """The first core stays with the workers, because the system uses it most."""
+        return self.cores[1:self.threads+1] if len(self.cores) > self.threads else []
+
+    def leap_version(self):
+        """The program, or the file next to it with the number of threads and their layout, may change during a job."""
+        return [f.stat().st_mtime_ns for f in (self.a.leap, Path(f"{self.a.leap}.args")) if f.exists()]
+
+    def leap_program(self):
+        """Take the present version."""
+        self.version, args = self.leap_version(), Path(f"{self.a.leap}.args")
+        if args.exists():
+            threads, *self.layout = args.read_text().split()
+            self.threads = int(threads)
+        shutil.copy(self.a.leap, self.a.tmp/"leap.new")
+        (self.a.tmp/"leap.new").rename(self.a.tmp/"leap.program")
+
+    def settle(self):
+        """Keep the workers off the cores of leap.cpp while it runs here, and only then."""
+        if not self.cores:
+            return
+        own = self.leap_cores()
+        cores = [c for c in self.cores if c not in own] if self.generator else self.cores
+        os.sched_setaffinity(0, cores)
+        for _ in range(2):           # twice, for processes that were just being started
+            for pid in filter(str.isdigit, entries("/proc")):
+                try:
+                    if os.getpgid(int(pid)) in self.live:
+                        for t in entries(f"/proc/{pid}/task"):
+                            os.sched_setaffinity(int(t), cores)
+                except (ProcessLookupError, PermissionError, FileNotFoundError):
+                    pass
+
+    def start(self, key, calls, program="./run "):
         seat = next(n for n in (f"seat{i}" for i in range(self.a.jobs)) if n not in {t["seat"] for t in self.live.values()})
-        script = " && ".join("./run "+c for c in calls)
+        script = " && ".join(program+c for c in calls)
         t = self.spawn(seat, ["bash", "-c", script], self.env)
         self.live[t["process"].pid] = dict(t, key=key, call=calls[0])
         time.sleep(self.a.stagger)
 
     # Choice of tasks. Every method returns the number of tasks it started.
     def free(self):
-        return self.a.jobs-len(self.live)-(self.generator is not None and not self.fast)
+        jobs = self.a.jobs
+        if self.generator is not None:
+            jobs = min(jobs, len(self.cores or range(jobs+self.threads))-self.threads) if self.a.leap else jobs-(not self.fast)
+        return jobs-len(self.live)
 
     def ready(self, s):
-        return (s+1)*SPAN <= self.kit.through or record((s+1)*SPAN) in self.shared.files
+        return (s+1)*SPAN <= self.kit.latest()      # without a gap: intervals may be confirmed in any order
 
     def fill(self, left):
         free = self.free()
@@ -336,36 +418,50 @@ class Runner:
             sh.plain()
         self.old = bool(old)
         held, mine = {**sh.held(), **{k: None for k in old}}, sh.claims.get(sh.job, {})
+        open = lambda key: key not in held and key not in mine and sh.tries(key) < TRIES
         want = []
+        if self.a.leap:              # first of all, because the later stages wait for these
+            y = self.kit.latest()+SAVE
+            while y <= HORIZON and lead(y) in sh.files:
+                if record(y) not in sh.files and open(f"in-{y:07d}"):
+                    want.append((f"in-{y:07d}", None, y))
+                y += SAVE
         for s in self.a.stages:
             if len(want) >= free:
                 break
             if slot(s, 4, 0) in sh.files:
                 continue
             if stage(s)+"/plan.json" not in sh.files:
-                if self.ready(s):
+                if self.ready(s) and open(f"s{s:02d}-plan"):
                     want.append((f"s{s:02d}-plan", s, None))
                 continue
+            if any(t["key"] == f"s{s:02d}-plan" for t in self.live.values()):
+                continue             # another job was faster, but the plan is still being written in the local copy
             todo = [i for i in range(SLOTS[0]) if slot(s, 0, i) not in sh.files]
+            random.shuffle(todo)     # many nodes choose at the same time; tasks that an earlier job began come first
+            todo.sort(key=lambda i: slot(s, 0, i) not in sh.partial)
             if todo:
                 want += [(f"s{s:02d}-l0-{i:05d}", s, i) for i in todo]
             elif self.join is None and left > 60*self.a.join_minutes:
                 want.append((f"s{s:02d}-join", s, None))
-            want = [w for w in want if w[0] not in held and w[0] not in mine and sh.tries(w[0]) < TRIES]
+            want = [w for w in want if open(w[0])]
         want = want[:free]
         if not want:
             return
         sh.say("claim", keys=[w[0] for w in want])
+        time.sleep(self.a.settle)    # until the claims that others made before this one can be read
         sh.refresh()                 # did another job claim one of them at the same moment, or just finish it?
         held, mine = sh.held(), sh.claims[sh.job]
-        result = lambda w: slot(w[1], 0, w[2]) if w[2] is not None else stage(w[1])+"/plan.json" if w[0].endswith("plan") else slot(w[1], 4, 0)
+        result = lambda w: record(w[2]) if w[1] is None else slot(w[1], 0, w[2]) if w[2] is not None else stage(w[1])+"/plan.json" if w[0].endswith("plan") else slot(w[1], 4, 0)
         lost = [w[0] for w in want if w[0] in held and held[w[0]] < (mine[w[0]], sh.job) or result(w) in sh.files]
         if lost:
             sh.say("free", keys=lost)
         for key, s, i in want:
             if key in lost or self.quit:
                 continue
-            if key.endswith("plan"):
+            if s is None:
+                self.start(key, [f"{self.kit.state(i-SAVE)} {i}"], f"python3 -B {self.a.tmp/'interval.py'} ")
+            elif key.endswith("plan"):
                 self.kit.inputs((s+1)*SPAN)
                 self.start(key, [f"plan {s}"])
             elif key.endswith("join"):
@@ -446,11 +542,19 @@ class Runner:
             self.cpu += cpu
             self.peak = max(self.peak, use.ru_maxrss)
             key, sh = t["key"], self.shared
-            s, what = int(key[1:3]), key[4:]
+            s, what = (None, "interval") if key[:3] == "in-" else (int(key[1:3]), key[4:])
+            if s is None and status == 0:
+                y = int(key[3:])
+                if hashlib.sha256((self.kit.work/f"inputs/to{y}/t{y}.bin").read_bytes()).hexdigest() != sh.files[lead(y)][3]:
+                    self.story(f"FAILED: the original generator does not reach the state of leap for year {y}")
+                    shutil.rmtree(self.kit.work/f"inputs/to{y}")
+                    status = -1
             if status == 0:
                 self.good, self.row = self.good+1, 0
                 print(f"{time.strftime('%m-%d %T')} ok {t['call']}: {cpu:.1f} CPU s, {wall:.1f} s, {use.ru_maxrss} KiB", flush=True)
-                if what == "plan":
+                if s is None:
+                    sh.put(self.kit.work, input_files(y))
+                elif what == "plan":
                     home = self.kit.work/stage(s)
                     sh.put(self.kit.work, [f"{stage(s)}/checkpoints/{n}" for n in entries(home/"checkpoints")]+[stage(s)+"/plan.json"])
                     self.story(f"stage {s} is planned, through year {(s+1)*SPAN}")
@@ -492,22 +596,32 @@ class Runner:
                 sh.refresh()
                 if FAST in sh.held():
                     self.end_generator()
-                    self.story(f"generator of job {sh.job} gives way at year {self.kit.latest()}")
+                    self.story(f"generator of job {sh.job} gives way at year {self.kit.newest()}")
                     sh.say("free", keys=["generator"])
+            if status is None and self.a.leap and time.time() > self.rest:
+                self.rest = time.time()+60
+                if self.leap_version() != self.version:
+                    self.end_generator()
+                    self.settle()
+                    self.story(f"job {sh.job} takes a new version of leap at year {self.kit.newest()}")
+                    sh.say("free", keys=["generator"])
+                    self.rest = 0
+                    return
             if status is None:
                 return
             self.publish_inputs()
             self.generator = None
-            year = self.kit.latest()
+            self.settle()
+            year = self.kit.newest()
             if status == 0 and year == HORIZON:
-                self.story(f"GENERATOR COMPLETE through year {year}")
+                self.story(f"{'STATES OF LEAP' if self.a.leap else 'GENERATOR'} COMPLETE through year {year}")
             else:
                 text = g["log"].read_text(errors="replace")[-1500:]
                 sh.say("fail", key="generator", call="prepare", status=status, output=text)
                 self.story(f"generator stopped with status {status} at year {year}: {text[-200:]!r}")
                 self.rest = time.time()+300
             sh.say("free", keys=["generator"])
-        if time.time() < self.rest or sh.tries("generator") >= 5 or record(HORIZON) in sh.files:
+        if time.time() < self.rest or sh.tries("generator") >= 5 or record(HORIZON) in sh.files or lead(HORIZON) in sh.files:
             return
         self.rest = time.time()+20
         sh.refresh()
@@ -521,6 +635,16 @@ class Runner:
         other = sh.held().get("generator")
         if other and other < (sh.claims[sh.job]["generator"], sh.job):
             sh.say("free", keys=["generator"])
+            return
+        if self.a.leap:
+            year = self.kit.newest()
+            self.leap_program()
+            shutil.rmtree(self.a.tmp/"leap", ignore_errors=True)
+            (self.a.tmp/"leap").mkdir()
+            self.story(f"leap starts in job {sh.job} on {socket.gethostname()} at year {year} with {self.threads} threads")
+            self.generator = self.spawn("generator", [self.a.tmp/"leap.program", *map(str, (HORIZON-year, SAVE, self.a.tmp/"leap", self.kit.state(year))), *self.layout,
+                                        *filter(None, [",".join(map(str, self.leap_cores()))])], os.environ)
+            self.settle()
             return
         year = self.kit.latest()
         self.kit.inputs(year)
@@ -539,7 +663,10 @@ class Runner:
         self.generator = None
 
     def publish_inputs(self):
-        for d in entries(self.kit.work/"inputs"):
+        for f in entries(self.a.tmp/"leap") if self.a.leap else []:
+            if f.endswith(".bin") and "leap/"+f not in self.shared.files:
+                self.shared.put(self.a.tmp, ["leap/"+f])
+        for d in entries(self.kit.work/"inputs") if not self.a.leap else []:      # intervals are saved when they are checked
             if d.startswith("to") and record(int(d[2:])) not in self.shared.files:
                 self.shared.put(self.kit.work, input_files(int(d[2:])))
 
@@ -574,7 +701,7 @@ class Runner:
             self.save_joins()
         if self.generator:
             self.end_generator()
-            self.story(f"generator of job {self.shared.job} ends at year {self.kit.latest()}")
+            self.story(f"generator of job {self.shared.job} ends at year {self.kit.newest()}")
         self.shared.say("end", True)
         return len(keep)
 
@@ -586,7 +713,11 @@ def count(sh, stages):
         rows.append(dict(stage=s, planned=planned, done=[sum(slot(s, k, i) in sh.files for i in range(n)) for k, n in enumerate(SLOTS)])
                     if planned else dict(stage=s, planned=False))
     now = time.time()
-    return dict(stages=rows, slots=SLOTS, year=max([int(n.split("/")[1][2:]) for n in sh.files if n.startswith("inputs/")], default=None),
+    year = json.loads((sh.kit/"data/identity.json").read_text())["through"]
+    while record(year+SAVE) in sh.files:
+        year += SAVE
+    return dict(stages=rows, slots=SLOTS, year=year, leap=max([int(n[6:-4]) for n in sh.files if n.startswith("leap/")], default=None),
+                intervals=sum(n.startswith("leap/") and record(int(n[6:-4])) not in sh.files for n in sh.files),
                 jobs={j: len(k) for j, k in sh.claims.items() if now-sh.last[j] < sh.stale and k}, claims=len(sh.held())+len(sh.plain_claims()),
                 given_up=sorted(k for k in sh.failed if sh.tries(k) >= TRIES), failures=sh.failures())
 
@@ -603,11 +734,17 @@ def main():
     p.add_argument("--tmp", type=Path, help="node-local folder, removed at the end")
     p.add_argument("--preload", help="library for LD_PRELOAD in the proof tasks")
     p.add_argument("--stagger", type=float, default=.3, help="seconds between two starts")
+    p.add_argument("--settle", type=float, default=.3, help="seconds between the claim of a task and the check that nobody else has it")
     p.add_argument("--join-minutes", type=float, default=40, help="time that must be left to start the joins of a stage")
     p.add_argument("--most", type=int, default=40, help="stop the proofs when this many failures are recorded in total")
     p.add_argument("--generator", choices=("fast", "spare", "no", "auto"), default="auto",
                    help="auto: fast on a whole node whose processor has AVX-512 IFMA, otherwise spare if there are 4 cores")
     p.add_argument("--generator-prefix", default="taskset -c 0", help="command in front of the fast generator")
+    p.add_argument("--leap", type=Path, default=os.environ.get("SS9_LEAP") or None,
+                   help="program made from leap/leap.cpp, used on fast nodes in place of the serial generator, which then confirms its states")
+    p.add_argument("--leap-threads", type=int, default=int(os.environ.get("SS9_LEAP_THREADS") or 41))
+    p.add_argument("--leap-layout", default=os.environ.get("SS9_LEAP_LAYOUT") or "15,5,3,7", help="what the program does with the threads, see leap.cpp")
+    p.add_argument("--interval", type=Path, default=Path(__file__).resolve().parent/"leap/interval.py", help="leap/interval.py")
     p.add_argument("--stop", type=Path, default=run and Path(run)/"STOP", help="no new proof task while this file exists")
     p.add_argument("--story", type=Path, default=logs and Path(logs)/"run.log", help="milestones are appended to this file")
     p.add_argument("--then", default=run and f"bash {run}/finish.sh check", help="command after each finished stage")
@@ -642,7 +779,9 @@ def main():
     begin = time.time()
     end = begin+60*a.minutes
     fast = a.generator == "fast" or a.generator == "auto" and a.jobs >= 64 and "avx512ifma" in Path("/proc/cpuinfo").read_text()
-    generator = fast or a.generator == "spare" or a.generator == "auto" and a.jobs >= 4
+    generator = fast or not a.leap and (a.generator == "spare" or a.generator == "auto" and a.jobs >= 4)
+    if a.leap:
+        shutil.copy(a.interval, a.tmp/"interval.py")
     r, code, busy, look = None, 0, time.time(), 0
     try:
         kit = Kit(shared, a.tmp/"kit")
@@ -663,7 +802,7 @@ def main():
             halt = code == 4 or bool(a.stop and a.stop.exists())
             if not halt and r.free() > 0 and (r.join is not None or time.time() > look):
                 r.fill(end-time.time())
-                look = time.time()+(5 if r.live else 20)
+                look = time.time()+(5 if len(shared.held()) < 500 else 15)
             if r.live or r.generator or r.join is not None and not halt:
                 busy = time.time()
             elif halt and not generator:

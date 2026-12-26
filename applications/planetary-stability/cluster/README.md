@@ -15,7 +15,9 @@ joined theorem.
 | [`bench.sh`](bench.sh) | Speed of the serial generator on a node type, with each end state compared to the published digest. |
 | [`job.sh`](job.sh) | One Slurm job. It keeps to the limits of the site and of the run, queues the waiting jobs that are missing and starts the script below. |
 | [`share.py`](share.py) | Runs the proof tasks, the joins and audit of finished stages and the one serial generator in a node-local copy of the kit, with claims, retries and a brake. |
-| [`finish.sh`](finish.sh) | When all stages of a milestone are complete: `finish` and then `audit` in a local copy of the kit, and a copy of the result to permanent storage. |
+| [`finish.sh`](finish.sh) | When all stages of a milestone are complete: `finish` and `audit` in a local copy of the kit, a copy of the result to permanent storage, and once more `./run audit`. |
+| [`conclude.py`](conclude.py) | `finish` and `audit` of the kit with the stages checked side by side. |
+| [`leap/`](leap/leap.cpp) | A program for many cores that computes the states ahead (`leap.cpp`, `build.sh`), and the call of the original generator for one interval (`interval.py`). |
 | [`test_job.py`](test_job.py) | Tests the limits and successors of `job.sh` with a fake `squeue` and `sbatch`. |
 | [`test_share.py`](test_share.py) | Tests `share.py` with a fake kit in half a minute, without Lean or a cluster. |
 
@@ -30,15 +32,33 @@ bash $SS9_RUN/job.sh submit node QUEUE 96 0 04:00:00 01:00:00       # one more j
 python3 share.py KIT --count                   # progress, without starting anything
 ```
 
-`SS9_REQUESTS` lists the jobs that the run wants, one for each queue. Every job queues the ones that are missing when
-it starts and when it ends, so the run goes on if a job hangs before its script begins. A waiting job depends on
-the running job whose place it takes (`--dependency=afterany`), so the run never holds two slots of shared nodes in one
-queue, nor more than `SS9_MAX_WHOLE` whole nodes. A job that starts over a limit gives its cores back.
+`SS9_REQUESTS` lists the jobs that the run wants in each queue and, as the last number, how many of them may run there at the same
+time (1 if there is no number). Every job queues the ones that are missing when it starts and when it ends, so the run goes on if a
+job hangs before its script begins. Each running job has one waiting job that takes its place (`--dependency=afterany`), so
+the run never holds more slots in a queue than it asked for, nor more than `SS9_MAX_WHOLE` whole nodes. A job that starts over a limit
+gives its cores back. All jobs use one node. More nodes means more jobs, and they share the tasks through the files described below.
 
 To halt the proof tasks, create the file `STOP` in `SS9_RUN`. The generator goes on. `share.py` creates
 the same stop by itself after 10 failures in a row on one node or 40 in total. `share.py KIT --count`
 names the tasks that were given up, and `share.py KIT --forgive TASK` has them tried again. The output of
 failed attempts is in the logs described below.
+
+## The states, computed ahead
+
+The proof of a 50,000-year stage needs the exact states of the serial generator through the end of the next stage, so the generator
+decides the earliest possible end. `leap.cpp` computes the same states with many cores. It takes the arithmetic, the
+recursions and the acceptance test from the generated sources of the engine. The sums are exact integer sums, so splitting them over
+threads cannot change a bit. Three teams of threads work on successive steps like an assembly line; the comments in the file say how.
+
+Its states are only start values. For each interval of 250 years, `interval.py` calls the function of the kit that `./run prepare` also calls. That runs
+the original generator with all its checks and writes the usual record. The end state must have the digest of
+the state from `leap.cpp`. Otherwise the interval counts as failed, and nothing after it is used. Intervals are independent of each
+other, so all workers can confirm them, in any order. A stage is planned only when there is no gap before its end.
+The kit asks for one `prepare` process. Here there is none; each interval is computed once, by one worker.
+
+Set `SS9_LEAP` to the compiled program to use this. A job on a node with AVX-512 IFMA then keeps some cores for `leap.cpp`; without
+such a node no new states are made. The file `PROGRAM.args` next to it holds the number of cores and the layout of the teams. A running job
+takes a new version of the program or of that file within a minute.
 
 ## Files on the shared disk
 
@@ -60,7 +80,7 @@ python3 share.py KIT --export 50000 --into /local/folder    # about 5 GB for eac
 
 ## What to know before copying this
 
-* **Generator.** It is serial and decides the earliest possible end. Put it on processors with AVX-512
+* **Generator.** Without `SS9_LEAP` it is serial and decides the earliest possible end. Put it on processors with AVX-512
   IFMA. The scalar path gives the same bytes and is two to four times slower; see
   [`measurements`](measurements/README.md). While no such node runs, another job of the run generates on one of its cores. It gives way
   when a suitable node starts.

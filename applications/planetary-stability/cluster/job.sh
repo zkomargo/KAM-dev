@@ -6,30 +6,53 @@
 #           part   some cores of a shared node: proof tasks, and the generator if no whole node has it
 #   MEMORY  in MB for shared queues, 0 for a whole node
 #   TIME, LEAST  longest and shortest time slot that is accepted
-# This run has at most one running `part` job in each queue, SS9_MAX_PART cores of shared nodes and SS9_MAX_WHOLE whole nodes.
-# A waiting job depends on the running job whose place it takes. The site is described by the file env.sh; see env.example.sh.
+# SS9_REQUESTS says how many jobs this run may have at the same time in each queue. SS9_MAX_PART and SS9_MAX_WHOLE limit the cores
+# of shared nodes and the whole nodes in all queues together. Every running job has one waiting job that takes its place.
+# The site is described by the file env.sh; see env.example.sh.
 set -uo pipefail
 HERE=${SS9_RUN:?folder of env.sh}; . $HERE/env.sh
 KIT=$SS9_KIT; umask 077
 minutes() { squeue -h -j $SLURM_JOB_ID -o %L | awk -F'[-:]' '{n=NF; m=$(n-1); h=(n>2?$(n-2):0); d=(n>3?$(n-3):0); print 1440*d+60*h+m}'; }
-# Jobs of this run: number, kind, queue, state, cores, start.
-ours() { squeue -h -u $USER -n ss9-node,ss9-part,ss9-finish -o "%A %j %P %T %C %S"; }
+# Jobs of this run: number, kind, queue, state, cores, start, dependency.
+ours() { squeue -h -u $USER -n ss9-node,ss9-part,ss9-finish -o "%A %j %P %T %C %S %E"; }
+send() { # DEPENDENCY KIND PARTITION CORES MEMORY TIME LEAST [SBATCH OPTIONS]
+  local after=$1 kind=$2 p=$3 cores=$4 mem=$5 time=$6 least=$7; shift 7
+  sbatch --parsable $SS9_SBATCH $([ $mem = 0 ] || echo --mem=${mem}M) $([ $after = - ] || echo --dependency=$after) --job-name=ss9-$kind \
+    --partition=$p --nodes=1 --ntasks=1 --cpus-per-task=$cores --time=$time --time-min=$least --output=$SS9_LOGS/%x-%j.log "$@" \
+    $HERE/job.sh $kind $p $cores $mem $time $least < /dev/null; }
+# One line with the dependency (or -) for every job that is missing in a queue. A new job waits for a running one of its queue that
+# has no successor yet. If there are more running jobs than allowed, the last new job waits for all of them. At the limit of
+# whole nodes it waits for any of them.
+missing() { # JOBS KIND PARTITION COUNT ; COUNT "one": a job by hand
+  awk -v k=ss9-$2 -v p=$3 -v count=$4 -v most=$SS9_MAX_WHOLE '
+    k=="ss9-node" && $2==k && $4=="RUNNING" {any=any (whole++?"?":"") "afterany:" $1}
+    $2==k && $3==p && $4=="RUNNING" {run[++r]=$1}
+    $2==k && $3==p && $4=="PENDING" {pend++; deps=deps " " $7}
+    END { if (whole<most) any="-"
+      if (count=="one") {m=1; if (k=="ss9-node") {print any; exit}} else m=count-pend
+      for (i=1;i<=r;i++) if (!match(deps,"[: ]" run[i] "([^0-9]|$)")) left[++n]=run[i]
+      for (i=1;i<=m;i++) {
+        if (i>n) {print any; continue}
+        d="afterany:" left[i]; if (i==m) for (q=i+1;q<=n;q++) d=d ",afterany:" left[q]
+        print d } }' <<< "$1"; }
 submit() { # KIND PARTITION CORES MEMORY TIME LEAST [SBATCH OPTIONS]
-  local kind=$1 p=$2 cores=$3 mem=$4 time=$5 least=$6 jobs after; shift 6
-  jobs=$(ours) || return 1
-  if [ $kind = node ]; then      # at the limit: after any of the running whole nodes
-    after=$(awk -v most=$SS9_MAX_WHOLE '$2=="ss9-node" && $4=="RUNNING" {s=s (n++?"?":"") "afterany:" $1} END {if (n>=most) print s}' <<< "$jobs")
-  else after=$(awk -v p=$p '$2=="ss9-part" && $3==p && $4=="RUNNING" {s=s (n++?",":"") "afterany:" $1} END {print s}' <<< "$jobs"); fi
-  sbatch --parsable $SS9_SBATCH $([ $mem = 0 ] || echo --mem=${mem}M) ${after:+--dependency=$after} --job-name=ss9-$kind --partition=$p \
-    --nodes=1 --ntasks=1 --cpus-per-task=$cores --time=$time --time-min=$least --output=$SS9_LOGS/%x-%j.log "$@" \
-    $HERE/job.sh $kind $p $cores $mem $time $least; }
+  local jobs; jobs=$(ours) && send $(missing "$jobs" $1 $2 one) "$@"; }
+# Many jobs may start or end together, and each looks for missing jobs, so one after the other.
 ensure() { # [SBATCH OPTIONS]
-  local jobs all kind p rest; jobs=$(ours) || return 1; all=$(grep -c . <<< "$jobs")
-  while read -r kind p rest; do
-    [ -n "$kind" ] && [ $all -lt $SS9_MAX_JOBS ] || continue
+  local lock=$HERE/ensure.lock k
+  for k in {1..40}; do
+    if mkdir $lock 2>/dev/null; then ensure_locked "$@"; k=$?; rmdir $lock; return $k; fi
+    [ -z "$(find $lock -maxdepth 0 -mmin +3 2>/dev/null)" ] || rmdir $lock 2>/dev/null
+    sleep 2
+  done; return 1; }
+ensure_locked() {
+  local jobs all kind p cores mem time least count after; jobs=$(ours) || return 1; all=$(grep -c . <<< "$jobs")
+  while read -r kind p cores mem time least count; do
+    [ -n "$kind" ] || continue
     [ $kind = part ] && [ -e $HERE/STOP ] && continue
-    awk -v k=ss9-$kind -v p=$p '$2==k && $3==p && $4=="PENDING" {f=1} END {exit !f}' <<< "$jobs" && continue
-    submit $kind $p $rest "$@" < /dev/null && all=$((all+1))
+    for after in $(missing "$jobs" $kind $p ${count:-1}); do
+      [ $all -lt $SS9_MAX_JOBS ] && send $after $kind $p $cores $mem $time $least "$@" && all=$((all+1))
+    done
   done < <(tr ';' '\n' <<< "$SS9_REQUESTS"); true; }
 case $1 in ensure|submit) "$@"; exit;; esac
 
@@ -40,11 +63,13 @@ cpu=$(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2-)
 [ -e $HERE/STOP ] && [ $KIND = part ] && { say "$SLURM_JOB_ID: STOP file, nothing done"; exit 0; }
 # Limits of the site (all jobs of the user) and of this run. The youngest job gives way.
 nodes=$(squeue -h -u $USER -t RUNNING -o %D | awk '{s+=$1} END {print s+0}')
-over=$(ours | awk -v k=ss9-$KIND -v p=$P -v me=$SLURM_JOB_ID -v cores=$CORES -v part=$SS9_MAX_PART -v whole=$SS9_MAX_WHOLE '
+count=$(tr ';' '\n' <<< "$SS9_REQUESTS" | awk -v k=$KIND -v p=$P '$1==k && $2==p {print ($7?$7:1)}')
+over=$(ours | awk -v count=${count:-1000} -v k=ss9-$KIND -v p=$P -v me=$SLURM_JOB_ID -v cores=$CORES -v part=$SS9_MAX_PART -v whole=$SS9_MAX_WHOLE '
   $4=="RUNNING" {if ($1==me) mine=$6 " " $1; else if ($2==k) {since[$1]=$6 " " $1; queue[$1]=$3; size[$1]=$5}}
-  END {for (i in since) if (mine=="" || since[i]<mine) {n++; c+=size[i]; if (queue[i]==p) q=i}
-       if (k=="ss9-node") {if (n>=whole) print n " whole nodes are in use"}
-       else if (q) print "job " q " runs in " p; else if (c+cores>part) print c " cores of shared nodes are in use"}')
+  END {for (i in since) if (mine=="" || since[i]<mine) {n++; c+=size[i]; if (queue[i]==p) {q=i; same++}}
+       if (same>=count) print "job " q " runs in " p
+       else if (k=="ss9-node") {if (n>=whole) print n " whole nodes are in use"}
+       else if (c+cores>part) print c " cores of shared nodes are in use"}')
 [ "$nodes" -le $SS9_MAX_NODES ] || over="$nodes nodes of the user are in use"
 if [ -n "$over" ]; then say "$SLURM_JOB_ID: $over, $CORES cores given back"; ensure --begin=now+40minutes > /dev/null; exit 0; fi
 MIN=$(( $(minutes)-3 )); began=$SECONDS

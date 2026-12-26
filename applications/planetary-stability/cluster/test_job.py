@@ -11,7 +11,7 @@ import tempfile
 HERE = pathlib.Path(__file__).resolve().parent
 ENV = '''export SS9_KIT=$SS9_RUN/kit SS9_LOGS=$SS9_RUN SS9_SBATCH= SS9_PRELOAD= SS9_WORKER_MB=1800 SS9_MAX_NODES=32
 export SS9_MAX_WHOLE=${WHOLE:-1} SS9_MAX_PART=44 SS9_MAX_JOBS=15 USER=me
-export SS9_REQUESTS="node big 96 0 7-00:00:00 02:00:00; part a 8 16500 2-00:00:00 02:00:00; part b 16 31000 2-00:00:00 02:00:00"
+export SS9_REQUESTS="node big 96 0 7-00:00:00 02:00:00 ${COUNT:-}; part a 8 16500 2-00:00:00 02:00:00; part b 16 31000 2-00:00:00 02:00:00"
 say() { echo "say $*"; }
 '''
 # The table has the columns number, name, queue, state, cores, start, as job.sh asks for them.
@@ -52,8 +52,10 @@ def run(table, *args, job=None, down=False, **env):
         jobs = {}
         for line in queued:
             o = dict(w[2:].split("=", 1) for w in line.split() if w.startswith("--") and "=" in w)
-            assert o["partition"] not in jobs, "two jobs for one queue"
-            jobs[o["partition"]] = o.get("dependency", "") + (" later" if "begin" in o else "")
+            new = o.get("dependency", "") + (" later" if "begin" in o else "")
+            old = jobs.get(o["partition"])
+            jobs[o["partition"]] = new if old is None else [*(old if isinstance(old, list) else [old]), new]
+        assert not (t / "ensure.lock").exists()
         return r.stdout, jobs
 
 
@@ -67,7 +69,8 @@ assert run(["1 ss9-part a PENDING 8 N/A", "2 ss9-node big PENDING 96 N/A"], "ens
 two = ["1 ss9-node big RUNNING 96 2026-01-01T10:00:00", "2 ss9-part a RUNNING 8 2026-01-01T10:00:00",
        "3 ss9-part a RUNNING 8 2026-01-01T11:00:00"]
 assert run(two, "ensure")[1] == {"big": "afterany:1", "a": "afterany:2,afterany:3", "b": ""}
-assert run(two, "ensure", WHOLE="2")[1] == {"big": "", "a": "afterany:2,afterany:3", "b": ""}
+assert run(two, "ensure", WHOLE="2")[1] == {"big": "afterany:1", "a": "afterany:2,afterany:3", "b": ""}
+assert run(two, "ensure", WHOLE="2", COUNT="2")[1]["big"] == ["afterany:1", ""]
 nodes = ["1 ss9-node big RUNNING 96 2026-01-01T10:00:00", "2 ss9-node other RUNNING 96 2026-01-01T10:00:00"]
 assert run(nodes, "submit", *NODE, WHOLE="2")[1] == {"big": "afterany:1?afterany:2"}
 # A starting job queues its successor and works.
@@ -87,10 +90,25 @@ assert "WORK" in run(rest, "part", *B, job=("4", "ss9-part"))[0]
 rest[1] = rest[1].replace("28", "29")
 assert "29 cores of shared nodes are in use" in run(rest, "part", *B, job=("4", "ss9-part"))[0]
 # A second whole node, and more nodes than the site allows.
-out, jobs = run([nodes[0], "5 ss9-node big RUNNING 96 2026-01-01T12:00:00"], *NODE, job=("5", "ss9-node"))
+out, jobs = run([nodes[1], "5 ss9-node big RUNNING 96 2026-01-01T12:00:00"], *NODE, job=("5", "ss9-node"))
 assert "WORK" not in out and "1 whole nodes are in use" in out, out
 many = [f"{100+i} other x RUNNING 40 2026-01-01T10:00:00" for i in range(32)]
 assert "33 nodes" in run(many + ["5 ss9-node big RUNNING 96 2026-01-01T12:00:00"], *NODE, job=("5", "ss9-node"))[0]
+# Several whole nodes in a queue. Each running job gets one successor of its own, and the free places are filled.
+def big(*jobs):
+    return [f"{i} ss9-node big {'RUNNING' if s < 'x' else 'PENDING'} 96 2026-01-01T{s if s < 'x' else '00'}:00:00 {d}" for i, s, d in jobs]
+four = dict(WHOLE="30", COUNT="4")
+def queued(jobs, **env):
+    return run(big(*jobs), "ensure", **{**four, **env})[1].get("big", [])
+assert queued([]) == [""]*4
+assert queued([(1, "10", "(null)"), (2, "x", "(null)"), (3, "x", "(null)"), (4, "x", "(null)")]) == "afterany:1"
+assert queued([(1, "10", "(null)"), (2, "11", "(null)"), (3, "x", "(null)"), (4, "x", "afterany:1(unfulfilled)")]) == ["afterany:2", ""]
+assert queued([(i, "10", "(null)") for i in (1, 2, 11, 12)]+[(5, "x", "afterany:11(unfulfilled)")]) == ["afterany:1", "afterany:2", "afterany:12"]
+assert queued([(i, "10", "(null)") for i in (1, 2, 3, 4)]+[(4+i, "x", f"afterany:{i}(unfulfilled)") for i in (1, 2, 3, 4)]) == []
+assert queued([(1, "10", "(null)"), (2, "11", "(null)")], WHOLE="2") == ["afterany:1", "afterany:2", "afterany:1?afterany:2", "afterany:1?afterany:2"]
+full = big(*[(i, f"1{i}", "(null)") for i in range(1, 6)])
+assert "WORK" in run(full, *NODE, job=("4", "ss9-node"), **four)[0] and "runs in big" in run(full, *NODE, job=("5", "ss9-node"), **four)[0]
+assert "WORK" in run(full, *NODE, job=("5", "ss9-node"), WHOLE="30", COUNT="5")[0]
 # If `squeue` does not answer, nothing is queued blindly.
 assert run([], "ensure", down=True)[1] == {}
 print("all checks passed")

@@ -35,9 +35,9 @@ digest of each file and the complete audit agree with the values that were alrea
 * The official measurement projects 15,200 to 17,500 CPU-hours on two node types. Full high-bandwidth nodes need about 1,700 CPU seconds
   per 25-year task, which is about 18,900 CPU-hours for 40,000 tasks. The published estimate was 10,000 to 13,500 on a faster processor.
 * The serial generator needs about 150 s for 250 years on a full node with AVX-512 IFMA, about 5.2 days for the remaining 750,000 years.
-  A faster way is being tested.
+  Since 26 December another program computes the states ahead, in about 8 s for 250 years, and the serial one confirms them, see below.
 * The last step for 50,000 years took 16 minutes for `finish` and 16 minutes for `audit`, on one core. Both check every record, so for a million
-  years they would take about 11 hours one after the other.
+  years they would take about 11 hours one after the other. [`conclude.py`](../../applications/planetary-stability/cluster/conclude.py) checks the stages side by side.
 
 In the afternoon of 25 December one full node and a few shared cores finished 273 tasks in 74 minutes, about 220 per hour. At that rate the
 40,000 tasks take 7.5 days, not counting queue waits. The date of the end depends mostly on the number of nodes.
@@ -54,3 +54,6 @@ In the afternoon of 25 December one full node and a few shared cores finished 27
 * **25 December, joins.** The job that took the joins of the first stage had four cores and too little time left, and the first version of `share.py` would
   have lost them. The joins were made on the full node by a separate script with the same code and were audited on another node. Since then `share.py` saves
   finished joins, and the next job goes on from there.
+* **26 December, states computed ahead.** The serial generator set the earliest possible end. [`leap.cpp`](../../applications/planetary-stability/cluster/leap/leap.cpp)
+  computes the same states on many cores. The original generator then recomputes every interval of 250 years from these states, many intervals at the same
+  time, and has to give the same end state bit by bit. The records in the kit are those of the original generator, as before.

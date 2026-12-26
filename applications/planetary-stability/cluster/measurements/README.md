@@ -32,6 +32,24 @@ CPU seconds for 250 years after year 249,750, from [generator.txt](generator.txt
 All 24 completed runs gave the published end state. Other compiler options were between 8% faster and 15% slower.
 On the processor with IFMA, where the generator runs, the best gained 1%, so the run uses the published options.
 
+## States computed ahead
+
+`leap/leap.cpp` on one Xeon CPU Max 9468 processor with 48 cores, 24 years after year 249,750, while proof workers used the other processor of the node.
+The layout is the number of threads for the orbit and the gradient, and rows times columns of the matrix.
+
+| Layout | Threads | ms per step | 250 years, s |
+|---|---:|---:|---:|
+| 9,5,3,7 | 35 | 0.357 | 11.4 |
+| 15,6,3,4 | 33 | 0.367 | 11.7 |
+| 12,6,3,7 | 39 | 0.284 | 9.1 |
+| 15,4,3,7 | 40 | 0.240 | 7.7 |
+| 15,6,3,7 | 42 | 0.252 | 8.1 |
+| 22,5,3,7 | 48 | 0.237 | 7.6 |
+
+The last column is calculated from the one before. These are single short runs. Two runs over 250 years, with disturbances by other processes, took 0.43 and 0.47 ms per step.
+Their end states, for the years 250,000 and 170,250, have the published digests. The second one includes 57 rejected steps. In the run itself, the first
+12 intervals took about 8 s each. The serial generator needs 3.3 ms per step on an idle node.
+
 ## A full node
 
 Xeon CPU Max 9468 with 96 cores: one generator and 95 proof workers. The generator needs about 150 s for 250 years

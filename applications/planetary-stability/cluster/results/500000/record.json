@@ -1,0 +1,31 @@
+{
+  "artifacts": {
+    "LongCertified.lean": "e6c3d0c39eeb6730b503886bbbabaa351f78fee6de310e5b8213ab08d9e787a3",
+    "LongCertified.log": "8a364716a4effdd908b99e1efa2cfecfd8b8d17ea8eb4a14cdb9b85faacf5975",
+    "LongCertified.olean": "0716c1fe5325d2c06f184035cc5718f66d7a8f2eb31f0a3167d5e79e93b7951a"
+  },
+  "identity": {
+    "engine": "fe7e4aa0bdf5d385d053ee9c65b2b88cedc50cb6bde5257089062ec16351a785",
+    "native_decisions": 500000,
+    "roots": [
+      {
+        "first": 0,
+        "last": 19200000,
+        "olean": "366d96529b8b8ae51210f0c351fe99d1ea77328b6f3b9cfcbb5c61ac24ca3818",
+        "steps": 19355898
+      },
+      {
+        "first": 19200000,
+        "last": 64000000,
+        "olean": "1f5f98e5c1a6184edecb4064fdfbef0d1a459dc46c163f97ca8ecf548ce793d2",
+        "steps": 44807801
+      }
+    ],
+    "steps": 64163699,
+    "years": 500000
+  },
+  "stats": {
+    "cpu": 33.6684,
+    "wall": 45.0802
+  }
+}
